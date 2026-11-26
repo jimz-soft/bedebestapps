@@ -53,10 +53,10 @@
 <section class="px-4 relative z-10 roster-banner pt-2 pb-4">
     <div class="max-w-5xl mx-auto roster-row">
         @foreach ($teams as $team)
-            <article class="roster-card">
+            <a href="{{ route('tim.show', $team) }}" class="roster-card no-underline text-inherit">
                 <img class="roster-photo" src="{{ $team->bannerUrl() }}" alt="{{ $team->name }}">
                 <p class="roster-plate">{{ strtoupper($team->name) }}</p>
-            </article>
+            </a>
         @endforeach
     </div>
 </section>
