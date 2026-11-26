@@ -5,6 +5,16 @@
 @section('content')
 <section class="bg-brand-card border border-white/5 rounded-2xl p-6 max-w-3xl">
     <h1 class="font-gaming text-2xl mb-6">{{ $game->exists ? 'UBAH GAME' : 'GAME BARU' }}</h1>
+    @if ($errors->any())
+        <div class="mb-4 rounded-xl border border-red-400/40 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+            <p class="font-semibold mb-1">Data belum tersimpan:</p>
+            <ul class="list-disc pl-5 space-y-1">
+                @foreach ($errors->all() as $message)
+                    <li>{{ $message }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
     <form
         method="POST"
         action="{{ $game->exists ? route('panitia.games.update', $game) : route('panitia.games.store') }}"
@@ -67,14 +77,44 @@
         </div>
         <div>
             <label class="text-xs text-gray-500">Banner game</label>
-            <input type="file" name="banner" accept="image/jpeg,image/png,image/webp">
-            <p class="text-[11px] text-gray-500 mt-2">Ukuran 1280 × 720 px (rasio 16:9). Tampil di halaman Games publik. JPG, PNG, atau WebP.</p>
+            <input type="file" name="banner" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm">
+            <p class="text-[11px] text-gray-500 mt-2">Gambar 1280 × 720 (16:9) JPG/PNG/WebP, atau video pendek MP4/WebM. Maks 10 MB. Video diputar otomatis (mute + loop) di halaman Games.</p>
+            @error('banner')
+                <p class="text-xs text-red-400 mt-1">{{ $message }}</p>
+            @enderror
             @if ($game->bannerUrl())
-                <img src="{{ $game->bannerUrl() }}" alt="Banner {{ $game->name }}" class="mt-3 w-full h-40 object-cover rounded-xl border border-brand-gold/40">
+                @if ($game->bannerIsVideo())
+                    <video class="mt-3 w-full h-40 object-cover rounded-xl border border-brand-gold/40 bg-black" src="{{ $game->bannerUrl() }}" muted loop playsinline controls preload="metadata"></video>
+                @else
+                    <img src="{{ $game->bannerUrl() }}" alt="Banner {{ $game->name }}" class="mt-3 w-full h-40 object-cover rounded-xl border border-brand-gold/40">
+                @endif
             @endif
+        </div>
+        <div>
+            <label class="text-xs text-gray-500">Gambar peraturan</label>
+            <input type="file" name="rule_images[]" accept="image/jpeg,image/png,image/webp" multiple>
+            <p class="text-[11px] text-gray-500 mt-2">Bisa beberapa file (maks 8 sekaligus). Tampil di bawah deskripsi peraturan, terpisah dari banner. JPG/PNG/WebP, maks 5 MB per foto.</p>
         </div>
         <button class="px-5 py-2 rounded-full bg-gradient-to-r from-brand-purple to-brand-cyan text-sm font-semibold">Simpan game</button>
     </form>
+
+    @if ($game->exists && $game->ruleImages->isNotEmpty())
+        <div class="mt-6">
+            <p class="text-xs text-gray-500 mb-3">Gambar peraturan tersimpan</p>
+            <div class="grid sm:grid-cols-2 gap-3">
+                @foreach ($game->ruleImages as $image)
+                    <div class="rounded-xl border border-white/10 overflow-hidden bg-black/20">
+                        <img src="{{ $image->url() }}" alt="Gambar peraturan {{ $game->name }}" class="w-full h-36 object-cover">
+                        <form method="POST" action="{{ route('panitia.games.rule-images.destroy', [$game, $image]) }}" class="p-2 text-right" data-confirm-title="Hapus gambar" data-confirm="Gambar peraturan ini akan dihapus. Lanjutkan?" data-confirm-action="Ya, hapus" data-confirm-tone="danger">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="text-xs text-red-400 hover:text-red-300">Hapus</button>
+                        </form>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    @endif
 </section>
 @endsection
 

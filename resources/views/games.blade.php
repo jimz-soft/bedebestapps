@@ -74,6 +74,47 @@
         cursor: pointer;
     }
     .game-rules-toggle:hover { color: #67e8f9; }
+    .game-rule-gallery{margin:1rem 0 .25rem;width:100%;padding:0 30px;box-sizing:border-box}
+    .game-rule-gallery-label{
+        font-size:.7rem;letter-spacing:.14em;text-transform:uppercase;color:#9ca3af;
+        margin:0 0 .55rem;
+    }
+    .game-rule-slider{
+        position:relative;overflow:hidden;border-radius:1rem;
+        border:1px solid rgba(228,199,107,.28);
+        background:#0a0a0f;
+    }
+    .game-rule-track{display:flex;transition:transform .35s ease;will-change:transform}
+    .game-rule-slide{
+        flex:0 0 100%;min-width:0;margin:0;
+        display:flex;align-items:center;justify-content:center;
+        background:#0a0a0f;min-height:12rem;
+    }
+    .game-rule-slide img{
+        display:block;width:100%;height:auto;max-height:22rem;
+        object-fit:contain;
+    }
+    .game-rule-nav{
+        position:absolute;top:50%;transform:translateY(-50%);
+        width:2.25rem;height:2.25rem;border-radius:999px;border:1px solid rgba(228,199,107,.45);
+        background:rgba(10,10,15,.72);color:#e4c76b;cursor:pointer;
+        display:grid;place-items:center;font-size:1.1rem;line-height:1;z-index:2;
+    }
+    .game-rule-nav:hover{background:rgba(228,199,107,.18)}
+    .game-rule-nav.prev{left:.65rem}
+    .game-rule-nav.next{right:.65rem}
+    .game-rule-dots{display:flex;justify-content:center;gap:.4rem;margin-top:.7rem}
+    .game-rule-dot{
+        width:.55rem;height:.55rem;border-radius:999px;border:0;padding:0;
+        background:rgba(156,163,175,.45);cursor:pointer;
+    }
+    .game-rule-dot[aria-current="true"]{background:#e4c76b}
+    .game-rule-slider[data-count="1"] .game-rule-nav,
+    .game-rule-slider[data-count="1"] + .game-rule-dots{display:none}
+    @media(min-width:768px){
+        .game-rule-slide{min-height:14rem}
+        .game-rule-slide img{max-height:26rem}
+    }
 </style>
 <main class="max-w-5xl mx-auto px-4 pt-28 pb-20">
     <p class="text-brand-cyan uppercase tracking-widest text-xs mb-2">Cabang</p>
@@ -85,7 +126,21 @@
             <article id="{{ $game->slug }}" class="match-card bg-brand-card border border-white/5 rounded-2xl scroll-mt-28 overflow-hidden">
                 <div class="relative aspect-video bg-gradient-to-br from-brand-purple/40 via-brand-dark to-brand-cyan/30">
                     @if ($game->bannerUrl())
-                        <img src="{{ $game->bannerUrl() }}" alt="Banner {{ $game->name }}" class="absolute inset-0 w-full h-full object-cover">
+                        @if ($game->bannerIsVideo())
+                            <video
+                                class="absolute inset-0 w-full h-full object-cover"
+                                autoplay
+                                muted
+                                loop
+                                playsinline
+                                preload="metadata"
+                                aria-label="Banner {{ $game->name }}"
+                            >
+                                <source src="{{ $game->bannerUrl() }}" type="{{ $game->bannerMime() }}">
+                            </video>
+                        @else
+                            <img src="{{ $game->bannerUrl() }}" alt="Banner {{ $game->name }}" class="absolute inset-0 w-full h-full object-cover" loading="lazy">
+                        @endif
                     @endif
                     <div class="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/80 to-transparent"></div>
                     <h2 class="absolute bottom-4 left-6 right-6 z-10 font-gaming text-2xl md:text-3xl drop-shadow-lg">{{ strtoupper($game->name) }}</h2>
@@ -104,17 +159,46 @@
                                 · poin per grup diisi panitia setelah sesi
                             @endif
                         </p>
-                        @if ($game->sanitizedRules())
-                            <div class="game-rules-wrap mt-4" data-collapsed="true">
-                                <div class="game-rules pl-1">
-                                    {!! $game->sanitizedRules() !!}
-                                </div>
-                                <button type="button" class="game-rules-toggle" aria-expanded="false">More info</button>
-                            </div>
-                        @endif
                     </div>
                     <a href="{{ route('jadwal', ['game' => $game->slug]) }}" class="text-sm uppercase tracking-wider text-brand-cyan shrink-0">Lihat jadwal →</a>
                 </div>
+                @if ($game->ruleImages->isNotEmpty())
+                    <div class="game-rule-gallery">
+                        <p class="game-rule-gallery-label">Peraturan Games</p>
+                        <div class="game-rule-slider" data-count="{{ $game->ruleImages->count() }}">
+                            <div class="game-rule-track">
+                                @foreach ($game->ruleImages as $image)
+                                    <figure class="game-rule-slide">
+                                        <img src="{{ $image->url() }}" alt="{{ $image->caption ?: 'Peraturan '.$game->name }}" loading="lazy">
+                                    </figure>
+                                @endforeach
+                            </div>
+                            @if ($game->ruleImages->count() > 1)
+                                <button type="button" class="game-rule-nav prev" aria-label="Gambar sebelumnya">‹</button>
+                                <button type="button" class="game-rule-nav next" aria-label="Gambar berikutnya">›</button>
+                            @endif
+                        </div>
+                        @if ($game->ruleImages->count() > 1)
+                            <div class="game-rule-dots" role="tablist" aria-label="Navigasi gambar peraturan">
+                                @foreach ($game->ruleImages as $index => $image)
+                                    <button type="button" class="game-rule-dot" aria-label="Gambar {{ $index + 1 }}" aria-current="{{ $index === 0 ? 'true' : 'false' }}" data-index="{{ $index }}"></button>
+                                @endforeach
+                            </div>
+                        @endif
+                    </div>
+                @endif
+                @if ($game->sanitizedRules())
+                    <div class="px-6 pb-6">
+                        <div class="game-rules-wrap" data-collapsed="true">
+                            <div class="game-rules pl-1">
+                                {!! $game->sanitizedRules() !!}
+                            </div>
+                            <button type="button" class="game-rules-toggle" aria-expanded="false">More info</button>
+                        </div>
+                    </div>
+                @elseif ($game->ruleImages->isNotEmpty())
+                    <div class="pb-4"></div>
+                @endif
             </article>
         @empty
             <div class="bg-brand-card border border-white/5 rounded-2xl p-10 text-center">
@@ -142,6 +226,63 @@
             wrap.dataset.collapsed = open ? 'true' : 'false';
             toggle.setAttribute('aria-expanded', open ? 'false' : 'true');
             toggle.textContent = open ? 'More info' : 'Show less';
+        });
+    });
+
+    document.querySelectorAll('.game-rule-gallery').forEach(function (gallery) {
+        const slider = gallery.querySelector('.game-rule-slider');
+        const track = gallery.querySelector('.game-rule-track');
+        const slides = gallery.querySelectorAll('.game-rule-slide');
+        const dots = gallery.querySelectorAll('.game-rule-dot');
+        const prev = gallery.querySelector('.game-rule-nav.prev');
+        const next = gallery.querySelector('.game-rule-nav.next');
+        if (!slider || !track || slides.length < 2) return;
+
+        let index = 0;
+        let startX = 0;
+        let deltaX = 0;
+        let dragging = false;
+
+        function goTo(nextIndex) {
+            index = (nextIndex + slides.length) % slides.length;
+            track.style.transform = 'translateX(' + (-index * 100) + '%)';
+            dots.forEach(function (dot, i) {
+                dot.setAttribute('aria-current', i === index ? 'true' : 'false');
+            });
+        }
+
+        if (prev) prev.addEventListener('click', function () { goTo(index - 1); });
+        if (next) next.addEventListener('click', function () { goTo(index + 1); });
+        dots.forEach(function (dot) {
+            dot.addEventListener('click', function () {
+                goTo(Number(dot.dataset.index) || 0);
+            });
+        });
+
+        slider.addEventListener('touchstart', function (event) {
+            if (!event.touches[0]) return;
+            dragging = true;
+            startX = event.touches[0].clientX;
+            deltaX = 0;
+            track.style.transition = 'none';
+        }, { passive: true });
+
+        slider.addEventListener('touchmove', function (event) {
+            if (!dragging || !event.touches[0]) return;
+            deltaX = event.touches[0].clientX - startX;
+            const offset = (-index * 100) + (deltaX / slider.clientWidth * 100);
+            track.style.transform = 'translateX(' + offset + '%)';
+        }, { passive: true });
+
+        slider.addEventListener('touchend', function () {
+            if (!dragging) return;
+            dragging = false;
+            track.style.transition = '';
+            if (Math.abs(deltaX) > 40) {
+                goTo(deltaX < 0 ? index + 1 : index - 1);
+            } else {
+                goTo(index);
+            }
         });
     });
 })();

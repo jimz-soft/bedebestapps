@@ -62,6 +62,13 @@ class Game extends Model
         return $this->hasMany(GameGalleryPhoto::class)->orderBy('sort_order')->orderBy('id');
     }
 
+    /**
+     * @return HasMany<GameRuleImage, $this>
+     */
+    public function ruleImages(): HasMany
+    {
+        return $this->hasMany(GameRuleImage::class)->orderBy('sort_order')->orderBy('id');
+    }
 
     public function formatLabel(): string
     {
@@ -90,6 +97,29 @@ class Game extends Model
         }
 
         return null;
+    }
+
+    public function bannerIsVideo(): bool
+    {
+        if ($this->banner_path === null || $this->banner_path === '') {
+            return false;
+        }
+
+        $extension = strtolower((string) pathinfo($this->banner_path, PATHINFO_EXTENSION));
+
+        return in_array($extension, ['mp4', 'webm'], true);
+    }
+
+    public function bannerMime(): ?string
+    {
+        if (! $this->bannerIsVideo()) {
+            return null;
+        }
+
+        return match (strtolower((string) pathinfo((string) $this->banner_path, PATHINFO_EXTENSION))) {
+            'webm' => 'video/webm',
+            default => 'video/mp4',
+        };
     }
 
     public function formatSummary(): string

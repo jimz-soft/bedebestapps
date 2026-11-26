@@ -25,11 +25,11 @@ class BannerController extends Controller
     public function update(Request $request): RedirectResponse
     {
         $request->validate([
-            'hero_banner' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'hero_banner' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,mp4,webm', 'max:10240'],
             'team_banners' => ['nullable', 'array'],
             'team_banners.*' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
             'game_banners' => ['nullable', 'array'],
-            'game_banners.*' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'game_banners.*' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,mp4,webm', 'max:10240'],
         ]);
 
         $setting = Setting::query()->firstOrFail();

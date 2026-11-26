@@ -12,7 +12,11 @@ class GamesController extends Controller
     {
         return view('games', [
             'setting' => Setting::query()->first(),
-            'games' => Game::query()->active()->orderBy('name')->get(),
+            'games' => Game::query()
+                ->active()
+                ->with(['ruleImages' => fn ($query) => $query->orderBy('sort_order')->orderBy('id')])
+                ->orderBy('name')
+                ->get(),
         ]);
     }
 }

@@ -69,6 +69,8 @@ Route::middleware(['auth', 'panitia'])->prefix('panitia')->name('panitia.')->gro
     Route::resource('users', UserController::class)->except(['show', 'destroy']);
     Route::resource('grup', GroupController::class)->parameters(['grup' => 'team'])->except(['show']);
     Route::resource('games', GameController::class)->except(['show']);
+    Route::delete('/games/{game}/rule-images/{image}', [GameController::class, 'destroyRuleImage'])
+        ->name('games.rule-images.destroy');
     Route::resource('matches', MatchController::class)->except(['show']);
 
     Route::get('/roster', [RosterController::class, 'edit'])->name('rosters.edit');

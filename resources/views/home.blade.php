@@ -1,7 +1,21 @@
 <x-layouts.public :setting="$setting" active="home" :title="($setting->name ?? 'BedeBest').' Tournament'">
 <section class="relative pt-32 pb-16 min-h-[80vh] flex items-center overflow-hidden">
     <div class="absolute inset-0 bg-brand-dark/90"></div>
-    <div class="absolute inset-0 bg-cover bg-center opacity-60" style="background-image:url('{{ $setting?->heroBannerUrl() ?? 'https://images.unsplash.com/photo-1574629810360-7efbbe195018?q=80&w=2070&auto=format&fit=crop' }}')"></div>
+    @if ($setting?->heroBannerIsVideo() && $setting->heroBannerUrl())
+        <video
+            id="hero-banner-video"
+            class="absolute inset-0 w-full h-full object-cover opacity-60"
+            muted
+            loop
+            playsinline
+            preload="none"
+            data-src="{{ $setting->heroBannerUrl() }}"
+            data-type="{{ $setting->heroBannerMime() }}"
+            aria-label="Banner {{ $setting->name }}"
+        ></video>
+    @else
+        <div class="absolute inset-0 bg-cover bg-center opacity-60" style="background-image:url('{{ $setting?->heroBannerUrl() ?? 'https://images.unsplash.com/photo-1574629810360-7efbbe195018?q=80&w=2070&auto=format&fit=crop' }}')"></div>
+    @endif
     <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-brand-purple/20 rounded-full blur-[120px]"></div>
     <div class="max-w-7xl mx-auto px-4 relative z-10 text-center">
         @if ($setting?->logoUrl())
@@ -163,6 +177,36 @@
     </div>
 </section>
 <script>
+(function () {
+    const hero = document.getElementById('hero-banner-video');
+    if (hero && hero.dataset.src) {
+        const loadHero = function () {
+            if (hero.dataset.loaded === '1') return;
+            hero.dataset.loaded = '1';
+            const source = document.createElement('source');
+            source.src = hero.dataset.src;
+            if (hero.dataset.type) source.type = hero.dataset.type;
+            hero.appendChild(source);
+            hero.load();
+            const play = hero.play();
+            if (play && typeof play.catch === 'function') play.catch(function () {});
+        };
+
+        if ('IntersectionObserver' in window) {
+            const observer = new IntersectionObserver(function (entries) {
+                entries.forEach(function (entry) {
+                    if (entry.isIntersecting) {
+                        loadHero();
+                        observer.disconnect();
+                    }
+                });
+            }, { rootMargin: '120px' });
+            observer.observe(hero);
+        } else {
+            loadHero();
+        }
+    }
+})();
 (function () {
     const box = document.getElementById('match-countdown');
     const remaining = Number(box && box.dataset.remaining);

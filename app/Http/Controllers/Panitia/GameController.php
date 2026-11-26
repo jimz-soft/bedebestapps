@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Panitia;
 
 use App\Http\Controllers\Controller;
 use App\Models\Game;
+use App\Models\GameRuleImage;
 use App\Support\Media;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -40,7 +42,7 @@ class GameController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $data = $this->validated($request);
-        unset($data['banner']);
+        unset($data['banner'], $data['rule_images']);
         $data['slug'] = $this->uniqueSlug($data['name']);
         $data = $this->normalizeFlags($request, $data);
 
@@ -48,20 +50,23 @@ class GameController extends Controller
             $data['banner_path'] = Media::store($request->file('banner'), 'banners/games');
         }
 
-        Game::query()->create($data);
+        $game = Game::query()->create($data);
+        $this->storeRuleImages($request, $game);
 
         return redirect()->route('panitia.games.index')->with('status', 'Master game sudah disimpan.');
     }
 
     public function edit(Game $game): View
     {
+        $game->load(['ruleImages' => fn ($query) => $query->orderBy('sort_order')->orderBy('id')]);
+
         return view('panitia.games.form', ['game' => $game]);
     }
 
     public function update(Request $request, Game $game): RedirectResponse
     {
         $data = $this->validated($request);
-        unset($data['banner']);
+        unset($data['banner'], $data['rule_images']);
         $data = $this->normalizeFlags($request, $data);
 
         if ($request->hasFile('banner')) {
@@ -69,15 +74,34 @@ class GameController extends Controller
         }
 
         $game->update($data);
+        $this->storeRuleImages($request, $game);
 
         return redirect()->route('panitia.games.index')->with('status', 'Master game sudah diubah.');
     }
 
     public function destroy(Game $game): RedirectResponse
     {
+        $game->load('ruleImages');
+
+        foreach ($game->ruleImages as $image) {
+            Media::delete($image->path);
+        }
+
         $game->delete();
 
         return redirect()->route('panitia.games.index')->with('status', 'Game sudah dihapus.');
+    }
+
+    public function destroyRuleImage(Game $game, GameRuleImage $image): RedirectResponse
+    {
+        abort_unless((int) $image->game_id === (int) $game->id, 404);
+
+        Media::delete($image->path);
+        $image->delete();
+
+        return redirect()
+            ->route('panitia.games.edit', $game)
+            ->with('status', 'Gambar peraturan sudah dihapus.');
     }
 
     /**
@@ -99,7 +123,9 @@ class GameController extends Controller
             'score_mode' => ['nullable', Rule::in(['aggregate', 'sets'])],
             'heat_size' => ['nullable', 'integer', 'min:2', 'max:16'],
             'rules_html' => ['nullable', 'string'],
-            'banner' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'banner' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,mp4,webm', 'max:10240'],
+            'rule_images' => ['nullable', 'array', 'max:8'],
+            'rule_images.*' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'is_active' => ['nullable', 'boolean'],
         ]);
     }
@@ -120,6 +146,32 @@ class GameController extends Controller
         }
 
         return $data;
+    }
+
+    private function storeRuleImages(Request $request, Game $game): void
+    {
+        if (! $request->hasFile('rule_images')) {
+            return;
+        }
+
+        $nextOrder = (int) $game->ruleImages()->max('sort_order');
+
+        /** @var list<UploadedFile> $files */
+        $files = $request->file('rule_images', []);
+
+        foreach ($files as $file) {
+            if (! $file instanceof UploadedFile) {
+                continue;
+            }
+
+            $nextOrder++;
+
+            GameRuleImage::query()->create([
+                'game_id' => $game->id,
+                'path' => Media::store($file, 'banners/games/rules'),
+                'sort_order' => $nextOrder,
+            ]);
+        }
     }
 
     private function uniqueSlug(string $name): string

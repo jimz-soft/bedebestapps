@@ -53,6 +53,33 @@ class PanitiaBannerTest extends TestCase
             ->assertSee('storage/'.$team->banner_path);
     }
 
+    public function test_panitia_can_upload_lazy_loop_hero_video(): void
+    {
+        Storage::fake('public');
+        $this->seed(DatabaseSeeder::class);
+
+        $panitia = User::query()->where('username', 'panitia')->where('role', User::ROLE_ADMINISTRATOR)->firstOrFail();
+
+        $this->actingAs($panitia)
+            ->put(route('panitia.banners.update'), [
+                'hero_banner' => UploadedFile::fake()->create('hero.mp4', 900, 'video/mp4'),
+            ])
+            ->assertRedirect();
+
+        $setting = Setting::query()->firstOrFail();
+        $this->assertTrue($setting->heroBannerIsVideo());
+        $this->assertNotNull($setting->hero_banner_path);
+        Storage::disk('public')->assertExists($setting->hero_banner_path);
+
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('id="hero-banner-video"', false)
+            ->assertSee('data-src="', false)
+            ->assertSee('storage/'.$setting->hero_banner_path, false)
+            ->assertSee('loop', false)
+            ->assertSee('preload="none"', false);
+    }
+
     public function test_panitia_can_replace_game_banners_on_public_games_page(): void
     {
         Storage::fake('public');
