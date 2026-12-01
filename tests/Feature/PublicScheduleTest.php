@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Models\Game;
 use App\Models\GameMatch;
+use App\Models\MatchRoster;
 use App\Models\MatchTeam;
+use App\Models\Participant;
 use App\Models\Team;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -173,5 +175,89 @@ class PublicScheduleTest extends TestCase
             ->getContent();
 
         $this->assertSame(1, substr_count($html, 'aria-label="Pemenang"'));
+    }
+
+    public function test_public_match_detail_shows_score_points_and_roster(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $achilles = Team::query()->where('slug', 'achilles')->firstOrFail();
+        $odysseus = Team::query()->where('slug', 'odysseus')->firstOrFail();
+        $soccer = Game::query()->where('slug', 'mini-soccer')->firstOrFail();
+
+        $captain = Participant::query()->create([
+            'team_id' => $achilles->id,
+            'name' => 'Kapten Achilles',
+            'is_player' => true,
+            'is_personil' => false,
+            'is_captain' => true,
+            'is_co_captain' => false,
+        ]);
+        $player = Participant::query()->create([
+            'team_id' => $odysseus->id,
+            'name' => 'Pemain Odysseus',
+            'is_player' => true,
+            'is_personil' => false,
+            'is_captain' => false,
+            'is_co_captain' => false,
+        ]);
+
+        $match = GameMatch::query()->create([
+            'game_id' => $soccer->id,
+            'round_label' => 'Final',
+            'scheduled_at' => '2026-11-21 16:30:00',
+            'location' => 'GOR',
+            'status' => 'selesai',
+        ]);
+        MatchTeam::query()->create([
+            'match_id' => $match->id,
+            'team_id' => $achilles->id,
+            'sort_order' => 1,
+            'score_cache' => 3,
+            'points_awarded' => 10,
+            'poin_personil' => 4,
+            'bonus_pemenang' => 5,
+            'result' => 'win',
+        ]);
+        MatchTeam::query()->create([
+            'match_id' => $match->id,
+            'team_id' => $odysseus->id,
+            'sort_order' => 2,
+            'score_cache' => 1,
+            'points_awarded' => 4,
+            'poin_personil' => 3,
+            'bonus_pemenang' => 0,
+            'result' => 'loss',
+        ]);
+        MatchRoster::query()->create([
+            'match_id' => $match->id,
+            'team_id' => $achilles->id,
+            'participant_id' => $captain->id,
+        ]);
+        MatchRoster::query()->create([
+            'match_id' => $match->id,
+            'team_id' => $odysseus->id,
+            'participant_id' => $player->id,
+        ]);
+
+        $this->get(route('jadwal'))
+            ->assertOk()
+            ->assertSee(route('jadwal.show', $match), false);
+
+        $this->get(route('jadwal.show', $match))
+            ->assertOk()
+            ->assertSee('Final')
+            ->assertSee('Mini Soccer')
+            ->assertSee('ACHILLES')
+            ->assertSee('ODYSSEUS')
+            ->assertSee('3')
+            ->assertSee('1')
+            ->assertSee('Poin pertandingan')
+            ->assertSee('Poin games')
+            ->assertSee('Poin Supporter')
+            ->assertSee('Kapten Achilles')
+            ->assertSee('Captain')
+            ->assertSee('Pemain Odysseus')
+            ->assertSee('Kembali ke jadwal');
     }
 }
