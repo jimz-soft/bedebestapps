@@ -142,16 +142,16 @@
                         @if ($teamRosters->isEmpty())
                             <p class="text-sm text-gray-500">Belum ada pemain dipilih.</p>
                         @else
-                            <ul class="space-y-2">
+                            <ul class="space-y-3">
                                 @foreach ($teamRosters as $row)
                                     @php $participant = $row->participant; @endphp
                                     @if ($participant)
-                                        <li class="flex items-center justify-between gap-3 text-sm border-b border-white/5 pb-2">
-                                            <span>{{ $participant->name }}</span>
+                                        <li class="flex items-center justify-between gap-3 text-base md:text-lg border-b border-white/5 pb-2.5">
+                                            <span class="font-medium text-brand-gold">{{ $participant->name }}</span>
                                             @if ($participant->leadershipLabel())
-                                                <span class="text-[10px] uppercase tracking-wider text-brand-gold">{{ $participant->leadershipLabel() }}</span>
+                                                <span class="text-xs uppercase tracking-wider text-brand-gold shrink-0">{{ $participant->leadershipLabel() }}</span>
                                             @else
-                                                <span class="text-[10px] uppercase tracking-wider text-gray-500">Player</span>
+                                                <span class="text-xs uppercase tracking-wider text-gray-400 shrink-0">Player</span>
                                             @endif
                                         </li>
                                     @endif
