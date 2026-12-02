@@ -186,12 +186,15 @@ class AdministratorPanelTest extends TestCase
         $this->get(route('live-score'))
             ->assertOk()
             ->assertJsonPath('live.game', 'Mini Soccer')
+            ->assertJsonPath('live.url', route('jadwal.show', $match))
             ->assertJsonPath('live.sides.0.score', 2)
             ->assertJsonPath('live.sides.1.score', 1);
 
         $this->get(route('home'))
             ->assertOk()
             ->assertSee('live-score')
+            ->assertSee('Lihat Detail')
+            ->assertSee(route('jadwal.show', $match), false)
             ->assertSee('2')
             ->assertSee('1');
 

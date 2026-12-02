@@ -63,6 +63,7 @@ class LiveBoard
                 'id' => $match->id,
                 'game' => $match->game->name,
                 'round' => $match->round_label,
+                'url' => route('jadwal.show', $match),
                 'sides' => $match->matchTeams->map(fn (MatchTeam $side): array => [
                     'code' => $side->team->code,
                     'name' => $side->team->name,

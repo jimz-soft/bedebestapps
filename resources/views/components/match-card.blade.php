@@ -41,6 +41,7 @@
                 @endif
             </div>
             <x-zoom-watch-button :match="$match" class="relative z-10" />
+            <a href="{{ route('jadwal.show', $match) }}" class="relative z-10 mt-2 text-[11px] uppercase tracking-wider text-brand-cyan hover:text-brand-gold">Lihat Detail →</a>
         </div>
         <div class="relative z-[1] pointer-events-none flex items-center justify-end gap-4 w-full md:w-1/3 text-right">
             <div>
@@ -78,6 +79,7 @@
                 <p class="text-xs text-gray-400 uppercase mt-1">{{ $match->game->formatLabel() }} · {{ $sides->count() }} grup</p>
             </div>
             <x-zoom-watch-button :match="$match" class="relative z-10" />
+            <a href="{{ route('jadwal.show', $match) }}" class="relative z-10 mt-2 text-[11px] uppercase tracking-wider text-brand-cyan hover:text-brand-gold">Lihat Detail →</a>
         </div>
         <div class="relative z-[1] pointer-events-none text-right">
             <p class="font-gaming font-bold">{{ strtoupper($match->game->name) }}</p>

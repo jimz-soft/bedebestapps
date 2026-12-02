@@ -191,9 +191,17 @@ class HomePageTest extends TestCase
         $this->assertStringContainsString('HERCULES', $upcomingHtml);
         $this->assertStringContainsString('PERSEUS', $upcomingHtml);
         $this->assertStringContainsString('16:30', $upcomingHtml);
+        $this->assertStringContainsString('Lihat Detail', $upcomingHtml);
+        $this->assertStringContainsString(route('jadwal.show', $upcoming), $upcomingHtml);
         $this->assertStringNotContainsString('Live', $upcomingHtml);
         $this->assertStringNotContainsString('ACHILLES', $upcomingHtml);
         $this->assertStringNotContainsString('ODYSSEUS', $upcomingHtml);
+
+        $liveStart = strpos($html, 'id="live-score"');
+        $this->assertNotFalse($liveStart);
+        $liveHtml = substr($html, $liveStart, $start - $liveStart);
+        $this->assertStringContainsString('Lihat Detail', $liveHtml);
+        $this->assertStringContainsString(route('jadwal.show', $live), $liveHtml);
     }
 
     public function test_live_score_endpoint_is_public(): void

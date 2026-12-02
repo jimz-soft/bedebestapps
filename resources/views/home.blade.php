@@ -62,9 +62,16 @@
 </section>
 
 <section class="px-4 relative z-10" id="live-score" data-endpoint="{{ route('live-score') }}">
-    <div id="live-score-card" class="max-w-5xl mx-auto match-card flex flex-col md:flex-row items-center justify-between gap-6 bg-brand-card border border-red-500/30 rounded-2xl p-6 {{ $liveMatch ? '' : 'hidden' }}">
-        <span id="live-score-label" class="px-3 py-1 rounded-full bg-red-500/20 text-red-400 border border-red-500/40 text-xs uppercase flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-red-500 live-dot animate-pulse"></span> <span id="live-score-meta">@if ($liveMatch) Live · {{ $liveMatch->game->name }} · {{ $liveMatch->round_label }} @endif</span></span>
-        <div id="live-score-sides" class="flex items-center gap-6 w-full md:w-auto justify-between flex-wrap">
+    <div id="live-score-card" class="max-w-5xl mx-auto match-card relative flex flex-col md:flex-row items-center justify-between gap-6 bg-brand-card border border-red-500/30 rounded-2xl p-6 {{ $liveMatch ? '' : 'hidden' }}">
+        <a
+            id="live-score-detail-overlay"
+            href="{{ $liveMatch ? route('jadwal.show', $liveMatch) : '#' }}"
+            class="absolute inset-0 z-0 rounded-2xl"
+            aria-label="Lihat detail pertandingan live"
+            @if (! $liveMatch) tabindex="-1" aria-hidden="true" @endif
+        ></a>
+        <span id="live-score-label" class="relative z-[1] pointer-events-none px-3 py-1 rounded-full bg-red-500/20 text-red-400 border border-red-500/40 text-xs uppercase flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-red-500 live-dot animate-pulse"></span> <span id="live-score-meta">@if ($liveMatch) Live · {{ $liveMatch->game->name }} · {{ $liveMatch->round_label }} @endif</span></span>
+        <div id="live-score-sides" class="relative z-[1] pointer-events-none flex items-center gap-6 w-full md:w-auto justify-between flex-wrap">
             @if ($liveMatch)
                 @php $sides = $liveMatch->matchTeams; @endphp
                 @foreach ($sides as $side)
@@ -81,6 +88,11 @@
                 @endforeach
             @endif
         </div>
+        <a
+            id="live-score-detail"
+            href="{{ $liveMatch ? route('jadwal.show', $liveMatch) : '#' }}"
+            class="relative z-10 text-[11px] uppercase tracking-wider text-brand-cyan hover:text-brand-gold shrink-0 {{ $liveMatch ? '' : 'hidden' }}"
+        >Lihat Detail →</a>
     </div>
     <div id="live-score-empty" class="max-w-5xl mx-auto bg-brand-card border border-white/5 rounded-2xl p-6 text-center text-sm text-gray-500 {{ $liveMatch ? 'hidden' : '' }}">Belum ada pertandingan live.</div>
 </section>
@@ -249,6 +261,8 @@
     const empty = document.getElementById('live-score-empty');
     const meta = document.getElementById('live-score-meta');
     const sidesBox = document.getElementById('live-score-sides');
+    const detailLink = document.getElementById('live-score-detail');
+    const detailOverlay = document.getElementById('live-score-detail-overlay');
     const standingsBox = document.getElementById('live-standings');
     const rankColor = ['text-brand-gold', 'text-[#c0c7d1]', 'text-[#cd7f32]', 'text-white'];
 
@@ -268,14 +282,34 @@
             '</div>';
     }
 
+    function setDetailUrl(url) {
+        const href = url || '#';
+        if (detailLink) {
+            detailLink.href = href;
+            detailLink.classList.toggle('hidden', !url);
+        }
+        if (detailOverlay) {
+            detailOverlay.href = href;
+            if (url) {
+                detailOverlay.removeAttribute('tabindex');
+                detailOverlay.removeAttribute('aria-hidden');
+            } else {
+                detailOverlay.setAttribute('tabindex', '-1');
+                detailOverlay.setAttribute('aria-hidden', 'true');
+            }
+        }
+    }
+
     function renderLive(live) {
         if (!live) {
             card.classList.add('hidden');
             empty.classList.remove('hidden');
+            setDetailUrl(null);
             return;
         }
         empty.classList.add('hidden');
         card.classList.remove('hidden');
+        setDetailUrl(live.url || null);
         meta.textContent = 'Live · ' + live.game + ' · ' + (live.round || '');
         const sides = live.sides || [];
         if (sides.length === 2) {

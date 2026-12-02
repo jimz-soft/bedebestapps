@@ -87,6 +87,8 @@ class PublicScheduleTest extends TestCase
             ->assertSee('Lomba bersama')
             ->assertSee('Watch on')
             ->assertSee('Zoom')
+            ->assertSee('Lihat Detail')
+            ->assertSee(route('jadwal.show', $live), false)
             ->assertSee('https://zoom.us/j/1234567890', false);
 
         $this->get(route('jadwal', ['game' => 'mukbang']))
