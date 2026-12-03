@@ -3,6 +3,21 @@
     $sides = $match->matchTeams;
     $duel = $match->isDuel();
     $periodLine = $match->periodLine();
+    $rankedSides = $sides
+        ->sort(function ($left, $right) {
+            $totalLeft = (int) $left->points_awarded + (int) $left->bonus_pemenang + (int) $left->poin_personil;
+            $totalRight = (int) $right->points_awarded + (int) $right->bonus_pemenang + (int) $right->poin_personil;
+
+            if ($totalLeft === $totalRight) {
+                $scoreLeft = (int) ($left->score_cache ?? 0);
+                $scoreRight = (int) ($right->score_cache ?? 0);
+
+                return [$scoreRight, (int) $left->sort_order] <=> [$scoreLeft, (int) $right->sort_order];
+            }
+
+            return [$totalRight, (int) $left->sort_order] <=> [$totalLeft, (int) $right->sort_order];
+        })
+        ->values();
 @endphp
 <main class="max-w-5xl mx-auto px-4 pt-32 pb-20">
     <a href="{{ route('jadwal', array_filter(['game' => $match->game?->slug])) }}" class="inline-flex text-sm text-brand-cyan hover:text-brand-gold mb-6">← Kembali ke jadwal</a>
@@ -69,9 +84,19 @@
             </div>
         @else
             <div class="space-y-3">
-                @foreach ($sides as $side)
+                @foreach ($rankedSides as $side)
+                    @php
+                        $rank = $loop->iteration;
+                        $rankColor = match ($rank) {
+                            1 => 'text-brand-gold',
+                            2 => 'text-[#c0c7d1]',
+                            3 => 'text-[#cd7f32]',
+                            default => 'text-white',
+                        };
+                    @endphp
                     <div class="flex items-center justify-between gap-3 py-2 {{ $loop->last ? '' : 'border-b border-white/5' }}">
                         <div class="flex items-center gap-3 min-w-0">
+                            <span class="font-gaming w-6 shrink-0 {{ $rankColor }}">{{ $rank }}</span>
                             <x-team-avatar :team="$side->team" size="w-10 h-10" />
                             <div class="min-w-0">
                                 <p class="font-gaming font-bold truncate flex items-center gap-1">{{ strtoupper($side->team->name) }} <x-winner-star :side="$side" /></p>
@@ -90,9 +115,10 @@
     @if ($showPoints)
         <section class="bg-brand-card border border-white/5 rounded-2xl p-6 mb-8 overflow-x-auto">
             <h2 class="font-gaming text-xl mb-4">Poin pertandingan</h2>
-            <table class="w-full min-w-[480px] text-sm">
+            <table class="w-full min-w-[520px] text-sm">
                 <thead>
                     <tr class="text-[10px] uppercase text-gray-500 border-b border-white/10">
+                        <th class="text-left py-2">#</th>
                         <th class="text-left py-2">Grup</th>
                         <th class="text-right py-2">Poin games</th>
                         <th class="text-right py-2">Poin Supporter</th>
@@ -100,13 +126,21 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach ($sides as $side)
+                    @foreach ($rankedSides as $side)
                         @php
+                            $rank = $loop->iteration;
+                            $rankColor = match ($rank) {
+                                1 => 'text-brand-gold',
+                                2 => 'text-[#c0c7d1]',
+                                3 => 'text-[#cd7f32]',
+                                default => 'text-white',
+                            };
                             $poinGames = (int) $side->points_awarded + (int) $side->bonus_pemenang;
                             $poinSupporter = (int) $side->poin_personil;
                             $total = $poinGames + $poinSupporter;
                         @endphp
-                        <tr class="{{ $loop->last ? '' : 'border-b border-white/5' }}">
+                        <tr class="{{ $loop->last ? '' : 'border-b border-white/5' }} {{ $rank === 1 && $total > 0 ? 'bg-yellow-500/10' : '' }}">
+                            <td class="py-3 font-gaming {{ $rankColor }}">{{ $rank }}</td>
                             <td class="py-3">
                                 <span class="inline-flex items-center gap-1 font-gaming">{{ $side->team->name }} <x-winner-star :side="$side" /></span>
                                 @if ((int) $side->bonus_pemenang > 0)
@@ -115,17 +149,17 @@
                             </td>
                             <td class="text-right py-3">{{ $poinGames }}</td>
                             <td class="text-right py-3 text-gray-400">{{ $poinSupporter }}</td>
-                            <td class="text-right py-3 font-gaming text-brand-cyan">{{ $total }}</td>
+                            <td class="text-right py-3 font-gaming {{ $rank === 1 ? 'text-brand-cyan' : '' }}">{{ $total }}</td>
                         </tr>
                     @endforeach
                 </tbody>
             </table>
             <p class="text-[11px] text-gray-500 mt-3">Total = poin games + Poin Supporter.</p>
 
-            @if ($match->status === 'selesai' && $sides->contains(fn ($side) => filled($side->points_notes)))
+            @if ($match->status === 'selesai' && $rankedSides->contains(fn ($side) => filled($side->points_notes)))
                 <div class="mt-6 space-y-4">
                     <h3 class="font-gaming text-base text-brand-gold">Detail poin</h3>
-                    @foreach ($sides as $side)
+                    @foreach ($rankedSides as $side)
                         @if (filled($side->points_notes))
                             <div class="rounded-xl border border-white/10 bg-black/20 p-4">
                                 <p class="font-gaming mb-2 inline-flex items-center gap-1">{{ $side->team->name }} <x-winner-star :side="$side" /></p>

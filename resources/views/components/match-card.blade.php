@@ -4,6 +4,21 @@
     $sides = $match->matchTeams;
     $duel = $match->isDuel();
     $showScore = in_array($match->status, ['live', 'selesai'], true);
+    $rankedSides = $sides
+        ->sort(function ($left, $right) {
+            $totalLeft = (int) $left->points_awarded + (int) $left->bonus_pemenang + (int) $left->poin_personil;
+            $totalRight = (int) $right->points_awarded + (int) $right->bonus_pemenang + (int) $right->poin_personil;
+
+            if ($totalLeft === $totalRight) {
+                $scoreLeft = (int) ($left->score_cache ?? 0);
+                $scoreRight = (int) ($right->score_cache ?? 0);
+
+                return [$scoreRight, (int) $left->sort_order] <=> [$scoreLeft, (int) $right->sort_order];
+            }
+
+            return [$totalRight, (int) $left->sort_order] <=> [$totalLeft, (int) $right->sort_order];
+        })
+        ->values();
 @endphp
 
 <article {{ $attributes->merge(['class' => 'match-card relative bg-brand-card border rounded-2xl p-6 flex flex-col md:flex-row items-center justify-between gap-6 '.($match->status === 'live' ? 'border-red-500/30' : 'border-white/5')]) }}>
@@ -52,7 +67,7 @@
         </div>
     @else
         <div class="relative z-[1] pointer-events-none flex -space-x-2">
-            @foreach ($sides as $side)
+            @foreach ($rankedSides as $side)
                 <x-team-avatar :team="$side->team" size="w-12 h-12" :tinted="false" class="border-[#0a0a0f]" />
             @endforeach
         </div>
@@ -65,7 +80,7 @@
                 @endif
                 @if ($showScore)
                     <p class="font-gaming text-2xl text-brand-cyan flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
-                        @foreach ($sides as $side)
+                        @foreach ($rankedSides as $side)
                             <span class="inline-flex items-center gap-1">{{ $side->team->code }} {{ $side->score_cache ?? 0 }} <x-winner-star :side="$side" /></span>
                         @endforeach
                     </p>

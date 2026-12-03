@@ -268,6 +268,53 @@ class PublicScheduleTest extends TestCase
             ->assertSee('Kembali ke jadwal');
     }
 
+    public function test_heat_match_detail_ranks_groups_by_points(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $achilles = Team::query()->where('slug', 'achilles')->firstOrFail();
+        $odysseus = Team::query()->where('slug', 'odysseus')->firstOrFail();
+        $hercules = Team::query()->where('slug', 'hercules')->firstOrFail();
+        $perseus = Team::query()->where('slug', 'perseus')->firstOrFail();
+        $mukbang = Game::query()->where('slug', 'mukbang')->firstOrFail();
+
+        $match = GameMatch::query()->create([
+            'game_id' => $mukbang->id,
+            'round_label' => 'Sesi Final Mukbang',
+            'scheduled_at' => '2026-11-21 18:00:00',
+            'location' => 'Aula utama',
+            'status' => 'selesai',
+        ]);
+        MatchTeam::query()->create(['match_id' => $match->id, 'team_id' => $achilles->id, 'sort_order' => 1, 'points_awarded' => 10, 'poin_personil' => 9, 'score_cache' => 10]);
+        MatchTeam::query()->create(['match_id' => $match->id, 'team_id' => $odysseus->id, 'sort_order' => 2, 'points_awarded' => 8, 'poin_personil' => 8, 'score_cache' => 8]);
+        MatchTeam::query()->create(['match_id' => $match->id, 'team_id' => $hercules->id, 'sort_order' => 3, 'points_awarded' => 12, 'poin_personil' => 11, 'score_cache' => 12]);
+        MatchTeam::query()->create(['match_id' => $match->id, 'team_id' => $perseus->id, 'sort_order' => 4, 'points_awarded' => 6, 'poin_personil' => 6, 'score_cache' => 6]);
+
+        $html = $this->get(route('jadwal.show', $match))
+            ->assertOk()
+            ->assertSee('Poin pertandingan')
+            ->getContent();
+
+        $pointsStart = strpos($html, 'Poin pertandingan');
+        $rosterStart = strpos($html, '>Roster<');
+        $this->assertNotFalse($pointsStart);
+        $this->assertNotFalse($rosterStart);
+        $pointsHtml = substr($html, $pointsStart, $rosterStart - $pointsStart);
+
+        $herculesPos = strpos($pointsHtml, 'Hercules');
+        $achillesPos = strpos($pointsHtml, 'Achilles');
+        $odysseusPos = strpos($pointsHtml, 'Odysseus');
+        $perseusPos = strpos($pointsHtml, 'Perseus');
+
+        $this->assertNotFalse($herculesPos);
+        $this->assertNotFalse($achillesPos);
+        $this->assertNotFalse($odysseusPos);
+        $this->assertNotFalse($perseusPos);
+        $this->assertTrue($herculesPos < $achillesPos);
+        $this->assertTrue($achillesPos < $odysseusPos);
+        $this->assertTrue($odysseusPos < $perseusPos);
+    }
+
     public function test_points_notes_hidden_on_public_detail_until_match_finished(): void
     {
         $this->seed(DatabaseSeeder::class);
