@@ -150,10 +150,12 @@
                     @forelse ($board['matches'] as $match)
                         @php
                             $rankedSides = $match->matchTeams
-                                ->sortBy([
-                                    fn ($side) => -((int) $side->points_awarded + (int) $side->bonus_pemenang + (int) $side->poin_personil),
-                                    fn ($side) => $side->sort_order,
-                                ])
+                                ->sort(function ($left, $right) {
+                                    $totalLeft = (int) $left->points_awarded + (int) $left->bonus_pemenang + (int) $left->poin_personil;
+                                    $totalRight = (int) $right->points_awarded + (int) $right->bonus_pemenang + (int) $right->poin_personil;
+
+                                    return [$totalRight, (int) $left->sort_order] <=> [$totalLeft, (int) $right->sort_order];
+                                })
                                 ->values();
                         @endphp
                         <div class="bg-brand-card border {{ $match->status === 'live' ? 'border-red-500/30' : 'border-white/5' }} rounded-2xl p-6 max-w-xl mb-6">
@@ -209,12 +211,12 @@
                             <p class="text-sm text-gray-500">Belum ada sesi lomba bersama.</p>
                         </div>
                     @endforelse
+
+                    @include('bagan-partials.standings', ['board' => $board, 'showSets' => false])
                 @endif
 
-                @if ($game->format !== 'heat')
-                    @if ($game->format === 'head_to_head')
-                        @include('bagan-partials.standings', ['board' => $board, 'showSets' => false])
-                    @endif
+                @if ($game->format === 'head_to_head')
+                    @include('bagan-partials.standings', ['board' => $board, 'showSets' => false])
                 @endif
             </section>
         @endforeach

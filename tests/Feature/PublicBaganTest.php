@@ -195,7 +195,7 @@ class PublicBaganTest extends TestCase
         MatchTeam::query()->create(['match_id' => $heat->id, 'team_id' => $hercules->id, 'sort_order' => 3, 'points_awarded' => 12, 'poin_personil' => 11]);
         MatchTeam::query()->create(['match_id' => $heat->id, 'team_id' => $perseus->id, 'sort_order' => 4, 'points_awarded' => 6, 'poin_personil' => 6]);
 
-        $this->get(route('bagan', ['game' => 'mukbang']))
+        $html = $this->get(route('bagan', ['game' => 'mukbang']))
             ->assertOk()
             ->assertSee('Mukbang — lomba bersama')
             ->assertSee('Sesi Final Mukbang')
@@ -203,7 +203,28 @@ class PublicBaganTest extends TestCase
             ->assertSee('roster off')
             ->assertSee('Hercules')
             ->assertSee('23')
-            ->assertSee('Lihat jadwal');
+            ->assertSee('Klasemen Mukbang')
+            ->assertSee('Lihat jadwal')
+            ->getContent();
+
+        $sessionStart = strpos($html, 'Sesi Final Mukbang');
+        $klasemenStart = strpos($html, 'Klasemen Mukbang');
+        $this->assertNotFalse($sessionStart);
+        $this->assertNotFalse($klasemenStart);
+        $sessionHtml = substr($html, $sessionStart, $klasemenStart - $sessionStart);
+
+        $herculesPos = strpos($sessionHtml, 'Hercules');
+        $achillesPos = strpos($sessionHtml, 'Achilles');
+        $odysseusPos = strpos($sessionHtml, 'Odysseus');
+        $perseusPos = strpos($sessionHtml, 'Perseus');
+
+        $this->assertNotFalse($herculesPos);
+        $this->assertNotFalse($achillesPos);
+        $this->assertNotFalse($odysseusPos);
+        $this->assertNotFalse($perseusPos);
+        $this->assertTrue($herculesPos < $achillesPos, 'Hercules (23) should rank above Achilles (19)');
+        $this->assertTrue($achillesPos < $odysseusPos, 'Achilles (19) should rank above Odysseus (16)');
+        $this->assertTrue($odysseusPos < $perseusPos, 'Odysseus (16) should rank above Perseus (12)');
     }
 
     public function test_inactive_games_are_hidden_from_bagan_tabs(): void
