@@ -219,6 +219,7 @@ class PublicScheduleTest extends TestCase
             'points_awarded' => 10,
             'poin_personil' => 4,
             'bonus_pemenang' => 5,
+            'points_notes' => 'Juara 1 sesi · ranking 10 + supporter 4',
             'result' => 'win',
         ]);
         MatchTeam::query()->create([
@@ -229,6 +230,7 @@ class PublicScheduleTest extends TestCase
             'points_awarded' => 4,
             'poin_personil' => 3,
             'bonus_pemenang' => 0,
+            'points_notes' => 'Runner-up · supporter 3',
             'result' => 'loss',
         ]);
         MatchRoster::query()->create([
@@ -257,9 +259,52 @@ class PublicScheduleTest extends TestCase
             ->assertSee('Poin pertandingan')
             ->assertSee('Poin games')
             ->assertSee('Poin Supporter')
+            ->assertSee('Detail poin')
+            ->assertSee('Juara 1 sesi · ranking 10 + supporter 4')
+            ->assertSee('Runner-up · supporter 3')
             ->assertSee('Kapten Achilles')
             ->assertSee('Captain')
             ->assertSee('Pemain Odysseus')
             ->assertSee('Kembali ke jadwal');
+    }
+
+    public function test_points_notes_hidden_on_public_detail_until_match_finished(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $achilles = Team::query()->where('slug', 'achilles')->firstOrFail();
+        $odysseus = Team::query()->where('slug', 'odysseus')->firstOrFail();
+        $soccer = Game::query()->where('slug', 'mini-soccer')->firstOrFail();
+
+        $match = GameMatch::query()->create([
+            'game_id' => $soccer->id,
+            'round_label' => 'Semifinal',
+            'scheduled_at' => '2026-11-21 09:00:00',
+            'location' => 'Lapangan',
+            'status' => 'live',
+        ]);
+        MatchTeam::query()->create([
+            'match_id' => $match->id,
+            'team_id' => $achilles->id,
+            'sort_order' => 1,
+            'score_cache' => 2,
+            'points_awarded' => 8,
+            'poin_personil' => 2,
+            'points_notes' => 'Catatan rahasia live',
+        ]);
+        MatchTeam::query()->create([
+            'match_id' => $match->id,
+            'team_id' => $odysseus->id,
+            'sort_order' => 2,
+            'score_cache' => 1,
+            'points_awarded' => 3,
+            'poin_personil' => 1,
+        ]);
+
+        $this->get(route('jadwal.show', $match))
+            ->assertOk()
+            ->assertSee('Poin pertandingan')
+            ->assertDontSee('Detail poin')
+            ->assertDontSee('Catatan rahasia live');
     }
 }

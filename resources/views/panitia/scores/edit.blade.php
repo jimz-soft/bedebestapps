@@ -71,9 +71,16 @@
                             <p class="text-xs text-red-400 mt-1">{{ $message }}</p>
                         @enderror
                     </div>
+                    <div class="mt-4">
+                        <label class="text-xs text-gray-500">Catatan poin <span class="text-gray-600">(tampil di detail publik saat pertandingan selesai)</span></label>
+                        <textarea name="teams[{{ $side->id }}][points_notes]" rows="3" placeholder="Contoh: Juara 1 sesi · ranking bagan 10 poin + supporter hadir 4">{{ old('teams.'.$side->id.'.points_notes', $side->points_notes) }}</textarea>
+                        @error('teams.'.$side->id.'.points_notes')
+                            <p class="text-xs text-red-400 mt-1">{{ $message }}</p>
+                        @enderror
+                    </div>
                 </div>
             @endforeach
-            <p class="text-[11px] text-gray-500">Keterangan wajib jika bonus lebih dari 0. Poin ranking diketik di sini, bukan dari master game.</p>
+            <p class="text-[11px] text-gray-500">Keterangan wajib jika bonus lebih dari 0. Catatan poin per tim opsional dan baru tampil di detail pertandingan setelah status selesai.</p>
         </div>
         <div class="flex flex-wrap gap-3">
             <button type="submit" class="px-5 py-2 rounded-full bg-white/10 text-sm" data-confirm-title="Simpan skor" data-confirm="Skor dan poin akan disimpan. Status Upcoming otomatis jadi Live. Lanjutkan?" data-confirm-action="Ya, simpan skor">Simpan skor & poin</button>

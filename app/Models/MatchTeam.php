@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'poin_personil',
     'bonus_pemenang',
     'bonus_keterangan',
+    'points_notes',
     'result',
     'score_cache',
 ])]

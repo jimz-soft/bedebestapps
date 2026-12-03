@@ -48,6 +48,7 @@ class ScoreController extends Controller
             'teams.*.poin_personil' => ['nullable', 'integer', 'min:0', 'max:9999'],
             'teams.*.bonus_pemenang' => ['nullable', 'integer', 'min:0', 'max:9999'],
             'teams.*.bonus_keterangan' => ['nullable', 'string', 'max:255'],
+            'teams.*.points_notes' => ['nullable', 'string', 'max:2000'],
             'teams.*.result' => ['nullable', 'in:win,loss,draw'],
         ]);
 
@@ -139,11 +140,14 @@ class ScoreController extends Controller
                 ]);
             }
 
+            $pointsNotes = trim((string) ($row['points_notes'] ?? ''));
+
             $side->update([
                 'points_awarded' => (int) ($row['points_awarded'] ?? 0),
                 'poin_personil' => (int) ($row['poin_personil'] ?? 0),
                 'bonus_pemenang' => $bonus,
                 'bonus_keterangan' => $bonus > 0 ? $note : null,
+                'points_notes' => $pointsNotes !== '' ? $pointsNotes : null,
                 'result' => $row['result'] ?? null,
             ]);
         }

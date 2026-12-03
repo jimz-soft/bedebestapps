@@ -121,6 +121,20 @@
                 </tbody>
             </table>
             <p class="text-[11px] text-gray-500 mt-3">Total = poin games + Poin Supporter.</p>
+
+            @if ($match->status === 'selesai' && $sides->contains(fn ($side) => filled($side->points_notes)))
+                <div class="mt-6 space-y-4">
+                    <h3 class="font-gaming text-base text-brand-gold">Detail poin</h3>
+                    @foreach ($sides as $side)
+                        @if (filled($side->points_notes))
+                            <div class="rounded-xl border border-white/10 bg-black/20 p-4">
+                                <p class="font-gaming mb-2 inline-flex items-center gap-1">{{ $side->team->name }} <x-winner-star :side="$side" /></p>
+                                <p class="text-sm text-gray-300 whitespace-pre-line leading-relaxed">{{ $side->points_notes }}</p>
+                            </div>
+                        @endif
+                    @endforeach
+                </div>
+            @endif
         </section>
     @endif
 
