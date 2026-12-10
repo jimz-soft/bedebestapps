@@ -40,14 +40,28 @@
     </div>
 
     <div class="bg-brand-card border border-white/5 rounded-2xl p-6">
-        <h2 class="font-gaming mb-4">ROSTER PER PERTANDINGAN</h2>
+        <h2 class="font-gaming mb-4">ROSTER PER CABANG</h2>
         <div class="space-y-4">
-            @forelse ($matches as $match)
+            @php
+                $matchesByGame = $matches->groupBy(fn ($match) => (int) $match->game_id);
+            @endphp
+            @forelse ($matchesByGame as $gameMatches)
+                @php
+                    $game = $gameMatches->first()?->game;
+                    $openMatch = $gameMatches->first(fn ($match) => $match->status !== 'selesai') ?? $gameMatches->first();
+                    $names = ($rosters->get($openMatch?->id) ?? collect())->pluck('participant.name')->filter();
+                    if ($names->isEmpty()) {
+                        foreach ($gameMatches as $match) {
+                            $names = ($rosters->get($match->id) ?? collect())->pluck('participant.name')->filter();
+                            if ($names->isNotEmpty()) {
+                                break;
+                            }
+                        }
+                    }
+                @endphp
                 <div>
-                    <p class="text-xs text-gray-500 mb-2">{{ $match->rosterLabel() }}</p>
-                    <p class="text-sm">
-                        {{ ($rosters->get($match->id) ?? collect())->pluck('participant.name')->filter()->join(', ') ?: 'Belum dipilih' }}
-                    </p>
+                    <p class="text-xs text-gray-500 mb-2">{{ $game?->name ?? 'Cabang' }} · {{ $gameMatches->count() }} jadwal</p>
+                    <p class="text-sm">{{ $names->isNotEmpty() ? $names->unique()->join(', ') : 'Belum dipilih' }}</p>
                 </div>
             @empty
                 <p class="text-sm text-gray-500">Belum ada jadwal pertandingan yang memakai roster.</p>

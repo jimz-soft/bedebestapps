@@ -11,6 +11,7 @@ use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -396,6 +397,7 @@ class AdministratorPanelTest extends TestCase
 
     public function test_administrator_can_pick_roster_from_team_participants(): void
     {
+        Carbon::setTestNow(Carbon::parse('2026-11-19 10:00:00', 'Asia/Jakarta'));
         $this->seed(DatabaseSeeder::class);
         $admin = User::query()->where('username', 'panitia')->firstOrFail();
         $team = Team::query()->where('slug', 'achilles')->firstOrFail();
@@ -428,21 +430,21 @@ class AdministratorPanelTest extends TestCase
         $budi = Participant::query()->where('name', 'Budi Santoso')->firstOrFail();
 
         $this->actingAs($admin)
-            ->get(route('panitia.rosters.edit', ['game_id' => $game->id, 'match_id' => $match->id, 'team_id' => $team->id]))
+            ->get(route('panitia.rosters.edit', ['game_id' => $game->id, 'team_id' => $team->id]))
             ->assertOk()
             ->assertSee('Pilih roster')
-            ->assertSee('Jadwal pertandingan')
+            ->assertSee('Cabang / Game')
+            ->assertSee('Jadwal di cabang ini')
             ->assertSee('Cari nama peserta')
             ->assertSee('id="roster-search"', false)
             ->assertSee('name="game_id"', false)
-            ->assertSee('name="match_id"', false)
             ->assertSee('name="team_id"', false)
             ->assertSee('Andika Pratama')
             ->assertSee('Budi Santoso')
             ->assertDontSee('Mukbang');
 
         $this->actingAs($admin)->put(route('panitia.rosters.update'), [
-            'match_id' => $match->id,
+            'game_id' => $game->id,
             'team_id' => $team->id,
             'participant_ids' => [$andika->id, $budi->id],
         ])->assertRedirect();
@@ -456,11 +458,11 @@ class AdministratorPanelTest extends TestCase
 
         $this->actingAs($admin)->from(route('panitia.rosters.edit'))
             ->put(route('panitia.rosters.update'), [
-                'match_id' => 999999,
+                'game_id' => 999999,
                 'team_id' => $team->id,
                 'participant_ids' => [$andika->id],
             ])
-            ->assertSessionHasErrors('match_id');
+            ->assertSessionHasErrors('game_id');
 
         $this->actingAs($admin)->post(route('panitia.matches.store'), [
             'game_id' => $mukbang->id,
@@ -470,8 +472,6 @@ class AdministratorPanelTest extends TestCase
             'team_ids' => Team::query()->orderBy('sort_order')->pluck('id')->all(),
         ])->assertRedirect();
 
-        $mukbangMatch = GameMatch::query()->where('game_id', $mukbang->id)->firstOrFail();
-
         $this->actingAs($admin)
             ->get(route('panitia.rosters.edit'))
             ->assertOk()
@@ -479,15 +479,16 @@ class AdministratorPanelTest extends TestCase
 
         $this->actingAs($admin)->from(route('panitia.rosters.edit'))
             ->put(route('panitia.rosters.update'), [
-                'match_id' => $mukbangMatch->id,
+                'game_id' => $mukbang->id,
                 'team_id' => $team->id,
                 'participant_ids' => [$andika->id],
             ])
-            ->assertSessionHasErrors('match_id');
+            ->assertSessionHasErrors('game_id');
     }
 
     public function test_team_user_can_pick_own_roster_only(): void
     {
+        Carbon::setTestNow(Carbon::parse('2026-11-19 10:00:00', 'Asia/Jakarta'));
         $this->seed(DatabaseSeeder::class);
         $achilles = Team::query()->where('slug', 'achilles')->firstOrFail();
         $odysseus = Team::query()->where('slug', 'odysseus')->firstOrFail();
@@ -520,22 +521,22 @@ class AdministratorPanelTest extends TestCase
             'team_id' => $achilles->id,
         ]);
 
-        $this->actingAs($pic)->get(route('pic.rosters.edit', ['game_id' => $game->id, 'match_id' => $match->id]))
+        $this->actingAs($pic)->get(route('pic.rosters.edit', ['game_id' => $game->id]))
             ->assertOk()
-            ->assertSee('Jadwal pertandingan')
+            ->assertSee('Cabang / Game')
             ->assertSee('name="game_id"', false)
             ->assertDontSee('>Grup</label>')
             ->assertSee('Andika Pratama')
             ->assertDontSee('Citra Lestari');
 
         $this->actingAs($pic)->put(route('pic.rosters.update'), [
-            'match_id' => $match->id,
+            'game_id' => $game->id,
             'team_id' => $odysseus->id,
             'participant_ids' => [$citra->id],
         ])->assertSessionHasErrors('participant_ids');
 
         $this->actingAs($pic)->put(route('pic.rosters.update'), [
-            'match_id' => $match->id,
+            'game_id' => $game->id,
             'team_id' => $odysseus->id,
             'participant_ids' => [$andika->id],
         ])->assertRedirect();

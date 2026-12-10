@@ -8,6 +8,7 @@ use App\Models\MatchRoster;
 use App\Models\Participant;
 use App\Models\Team;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -32,20 +33,25 @@ class RosterController extends Controller
                 'formAction' => $formAction,
                 'games' => $games,
                 'matches' => collect(),
+                'syncMatches' => collect(),
                 'match' => null,
                 'game' => null,
                 'team' => $canPickTeam ? null : $user->team,
                 'teams' => collect(),
                 'participants' => collect(),
                 'selectedIds' => [],
+                'blockedByGame' => [],
                 'locked' => false,
                 'lockReason' => null,
                 'deadlineCountdown' => null,
                 'canPickTeam' => $canPickTeam,
+                'anchorMatch' => null,
             ]);
         }
 
-        [$game, $match, $team, $matches] = $this->resolveContext($request, $user, $allMatches, $games);
+        [$game, $team, $matches] = $this->resolveContext($request, $user, $allMatches, $games);
+        $syncMatches = $this->syncableMatches($matches, $user);
+        $anchorMatch = $this->anchorMatch($matches);
 
         $participants = Participant::query()
             ->where('team_id', $team->id)
@@ -54,29 +60,29 @@ class RosterController extends Controller
             ->orderBy('name')
             ->get();
 
-        $selectedIds = MatchRoster::query()
-            ->where('match_id', $match->id)
-            ->where('team_id', $team->id)
-            ->pluck('participant_id')
-            ->all();
+        $selectedIds = $this->canonicalSelectedIds($matches, $team->id);
+        $blockedByGame = $this->blockedParticipantsByOtherGames($team->id, $game->id);
 
         return view('rosters.edit', [
             'layout' => $layout,
             'formAction' => $formAction,
             'games' => $games,
             'matches' => $matches,
-            'match' => $match,
+            'syncMatches' => $syncMatches,
+            'match' => $anchorMatch,
             'game' => $game,
             'team' => $team,
-            'teams' => $match->matchTeams->pluck('team')->filter()->values(),
+            'teams' => $this->teamsForGameMatches($matches),
             'participants' => $participants,
             'selectedIds' => $selectedIds,
-            'locked' => $this->isLocked($match, $user),
-            'lockReason' => $this->lockReason($match, $user),
-            'deadlineCountdown' => (! $canPickTeam && $match->status !== 'selesai')
-                ? $match->rosterDeadlineCountdown()
+            'blockedByGame' => $blockedByGame,
+            'locked' => $this->isLocked($matches, $user),
+            'lockReason' => $this->lockReason($matches, $user),
+            'deadlineCountdown' => (! $canPickTeam && ! $this->cabangFullyFinished($matches))
+                ? $this->rosterDeadlineCountdown($matches)
                 : null,
             'canPickTeam' => $canPickTeam,
+            'anchorMatch' => $anchorMatch,
         ]);
     }
 
@@ -88,22 +94,21 @@ class RosterController extends Controller
 
         if ($games->isEmpty()) {
             throw ValidationException::withMessages([
-                'match_id' => 'Belum ada jadwal pertandingan yang memakai roster.',
+                'game_id' => 'Belum ada jadwal pertandingan yang memakai roster.',
             ]);
         }
 
-        [, $match, $team] = $this->resolveContext($request, $user, $allMatches, $games);
-        $game = $match->game;
+        [$game, $team, $matches] = $this->resolveContext($request, $user, $allMatches, $games);
 
-        if ($this->isLocked($match, $user)) {
+        if ($this->isLocked($matches, $user)) {
             throw ValidationException::withMessages([
-                'participant_ids' => $this->lockMessage($match, $user),
+                'participant_ids' => $this->lockMessage($matches, $user),
             ]);
         }
 
-        if (! $game?->requires_roster) {
+        if (! $game->requires_roster) {
             throw ValidationException::withMessages([
-                'match_id' => 'Pertandingan ini tidak memakai roster.',
+                'game_id' => 'Cabang ini tidak memakai roster.',
             ]);
         }
 
@@ -133,33 +138,57 @@ class RosterController extends Controller
             ]);
         }
 
-        $existing = MatchRoster::query()
-            ->where('match_id', $match->id)
-            ->where('team_id', $team->id);
+        $blocked = $this->blockedParticipantsByOtherGames($team->id, $game->id)
+            ->only($ids->all());
 
-        if ($ids->isEmpty()) {
-            $existing->delete();
-        } else {
-            $existing->whereNotIn('participant_id', $ids->all())->delete();
+        if ($blocked->isNotEmpty()) {
+            $names = $blocked
+                ->map(fn (string $gameName, int $participantId) => Participant::query()->find($participantId)?->name.' ('.$gameName.')')
+                ->filter()
+                ->values()
+                ->implode(', ');
+
+            throw ValidationException::withMessages([
+                'participant_ids' => 'Pemain sudah terikat cabang lain: '.$names.'. Hapus dulu dari roster cabang tersebut (jika masih terbuka) sebelum memilih di sini.',
+            ]);
         }
 
-        foreach ($ids as $participantId) {
-            MatchRoster::query()->firstOrCreate([
-                'match_id' => $match->id,
-                'team_id' => $team->id,
-                'participant_id' => $participantId,
+        $syncMatches = $this->syncableMatches($matches, $user);
+
+        if ($syncMatches->isEmpty()) {
+            throw ValidationException::withMessages([
+                'participant_ids' => 'Tidak ada jadwal yang bisa diubah di cabang ini.',
             ]);
+        }
+
+        foreach ($syncMatches as $match) {
+            $existing = MatchRoster::query()
+                ->where('match_id', $match->id)
+                ->where('team_id', $team->id);
+
+            if ($ids->isEmpty()) {
+                $existing->delete();
+            } else {
+                $existing->whereNotIn('participant_id', $ids->all())->delete();
+            }
+
+            foreach ($ids as $participantId) {
+                MatchRoster::query()->firstOrCreate([
+                    'match_id' => $match->id,
+                    'team_id' => $team->id,
+                    'participant_id' => $participantId,
+                ]);
+            }
         }
 
         $index = $user->isAdministrator() ? 'panitia.rosters.edit' : 'pic.rosters.edit';
 
         return redirect()
             ->route($index, [
-                'game_id' => $match->game_id,
-                'match_id' => $match->id,
+                'game_id' => $game->id,
                 'team_id' => $team->id,
             ])
-            ->with('status', 'Roster '.$team->name.' untuk '.$match->rosterLabel().' sudah disimpan.');
+            ->with('status', 'Roster '.$team->name.' untuk cabang '.$game->name.' sudah disimpan ke '.$syncMatches->count().' jadwal terbuka. Match selesai tidak diubah.');
     }
 
     private function actor(Request $request): User
@@ -184,7 +213,7 @@ class RosterController extends Controller
     /**
      * @param  Collection<int, GameMatch>  $allMatches
      * @param  Collection<int, Game>  $games
-     * @return array{0: Game, 1: GameMatch, 2: Team, 3: Collection<int, GameMatch>}
+     * @return array{0: Game, 1: Team, 2: Collection<int, GameMatch>}
      */
     private function resolveContext(Request $request, User $user, Collection $allMatches, Collection $games): array
     {
@@ -203,7 +232,7 @@ class RosterController extends Controller
         if ($game === null) {
             if ($request->isMethod('PUT') || $request->isMethod('POST')) {
                 throw ValidationException::withMessages([
-                    'match_id' => 'Pertandingan ini tidak memakai roster.',
+                    'game_id' => 'Cabang ini tidak memakai roster.',
                 ]);
             }
 
@@ -213,24 +242,10 @@ class RosterController extends Controller
         $matches = $allMatches->where('game_id', $game->id)->values();
 
         if ($matches->isEmpty()) {
-            abort(404, 'Belum ada jadwal untuk game ini.');
+            abort(404, 'Belum ada jadwal untuk cabang ini.');
         }
 
-        $match = $matches->firstWhere('id', (int) $request->input('match_id'));
-
-        if ($match === null) {
-            if (($request->isMethod('PUT') || $request->isMethod('POST')) && $request->filled('match_id')) {
-                throw ValidationException::withMessages([
-                    'match_id' => 'Pertandingan ini tidak memakai roster.',
-                ]);
-            }
-
-            $match = $matches->first();
-        }
-
-        $match->loadMissing(['game', 'matchTeams.team']);
-
-        $teamOptions = $match->matchTeams->pluck('team')->filter()->values();
+        $teamOptions = $this->teamsForGameMatches($matches);
 
         if ($user->isAdministrator()) {
             $teamId = (int) $request->input('team_id', $teamOptions->first()?->id);
@@ -240,10 +255,32 @@ class RosterController extends Controller
         }
 
         if ($team === null) {
-            abort(404, 'Grup tidak ikut di pertandingan ini.');
+            abort(404, 'Grup tidak ikut di cabang ini.');
         }
 
-        return [$game, $match, $team, $matches];
+        $matches = $matches
+            ->filter(fn (GameMatch $match) => $match->matchTeams->contains('team_id', $team->id))
+            ->values();
+
+        if ($matches->isEmpty()) {
+            abort(404, 'Grup tidak ikut di cabang ini.');
+        }
+
+        return [$game, $team, $matches];
+    }
+
+    /**
+     * @param  Collection<int, GameMatch>  $matches
+     * @return Collection<int, Team>
+     */
+    private function teamsForGameMatches(Collection $matches): Collection
+    {
+        return $matches
+            ->flatMap(fn (GameMatch $match) => $match->matchTeams->pluck('team'))
+            ->filter()
+            ->unique('id')
+            ->sortBy('name')
+            ->values();
     }
 
     /**
@@ -280,33 +317,210 @@ class RosterController extends Controller
         return $query->get();
     }
 
-    private function isLocked(GameMatch $match, User $user): bool
+    /**
+     * PIC: hanya sync match belum selesai (snapshot selesai utuh).
+     * Panitia: boleh sync semua match cabang (koreksi / melepas ikatan).
+     *
+     * @param  Collection<int, GameMatch>  $matches
+     * @return Collection<int, GameMatch>
+     */
+    private function syncableMatches(Collection $matches, User $user): Collection
+    {
+        return $matches
+            ->filter(fn (GameMatch $match) => $user->isAdministrator() || $match->status !== 'selesai')
+            ->sort($this->matchChronologySorter())
+            ->values();
+    }
+
+    /**
+     * Acuan H-1: match terbuka paling awal yang jadwalnya hari ini / ke depan.
+     * Match lama yang masih "upcoming" tapi tanggalnya sudah lewat tidak mengunci cabang.
+     *
+     * @param  Collection<int, GameMatch>  $matches
+     */
+    private function anchorMatch(Collection $matches): ?GameMatch
+    {
+        $ordered = $matches->sort($this->matchChronologySorter())->values();
+        $today = now()->timezone(config('app.timezone'))->startOfDay();
+
+        $upcomingRelevant = $ordered->first(function (GameMatch $match) use ($today) {
+            if ($match->status === 'selesai') {
+                return false;
+            }
+
+            if ($match->scheduled_at === null) {
+                return true;
+            }
+
+            return $match->scheduled_at
+                ->copy()
+                ->timezone(config('app.timezone'))
+                ->startOfDay()
+                ->greaterThanOrEqualTo($today);
+        });
+
+        if ($upcomingRelevant !== null) {
+            return $upcomingRelevant;
+        }
+
+        return $ordered->first(fn (GameMatch $match) => $match->status !== 'selesai')
+            ?? $ordered->first();
+    }
+
+    /**
+     * @return callable(GameMatch, GameMatch): int
+     */
+    private function matchChronologySorter(): callable
+    {
+        return function (GameMatch $left, GameMatch $right): int {
+            $leftTime = $left->scheduled_at?->getTimestamp() ?? PHP_INT_MAX;
+            $rightTime = $right->scheduled_at?->getTimestamp() ?? PHP_INT_MAX;
+
+            return [$leftTime, $left->id] <=> [$rightTime, $right->id];
+        };
+    }
+
+    /**
+     * @param  Collection<int, GameMatch>  $matches
+     * @return list<int>
+     */
+    private function canonicalSelectedIds(Collection $matches, int $teamId): array
+    {
+        $ordered = $matches->sort($this->matchChronologySorter())->values();
+        $open = $ordered->filter(fn (GameMatch $match) => $match->status !== 'selesai')->values();
+
+        foreach ([$open, $ordered] as $pool) {
+            foreach ($pool as $match) {
+                $ids = MatchRoster::query()
+                    ->where('match_id', $match->id)
+                    ->where('team_id', $teamId)
+                    ->orderBy('id')
+                    ->pluck('participant_id')
+                    ->map(fn ($id) => (int) $id)
+                    ->all();
+
+                if ($ids !== []) {
+                    return $ids;
+                }
+            }
+        }
+
+        return [];
+    }
+
+    /**
+     * @return Collection<int, string> participant_id => game name
+     */
+    private function blockedParticipantsByOtherGames(int $teamId, int $gameId): Collection
+    {
+        return MatchRoster::query()
+            ->where('team_id', $teamId)
+            ->whereHas('match', fn ($query) => $query->where('game_id', '!=', $gameId))
+            ->with('match.game')
+            ->get()
+            ->mapWithKeys(function (MatchRoster $row) {
+                $name = $row->match?->game?->name ?? 'cabang lain';
+
+                return [(int) $row->participant_id => $name];
+            });
+    }
+
+    /**
+     * @param  Collection<int, GameMatch>  $matches
+     */
+    private function rosterInputDeadline(Collection $matches): ?CarbonInterface
+    {
+        $anchor = $this->anchorMatch($matches);
+
+        if ($anchor?->scheduled_at === null) {
+            return null;
+        }
+
+        return $anchor->scheduled_at
+            ->copy()
+            ->timezone(config('app.timezone'))
+            ->subDay()
+            ->setTime(23, 59, 59);
+    }
+
+    /**
+     * @param  Collection<int, GameMatch>  $matches
+     */
+    private function cabangFullyFinished(Collection $matches): bool
+    {
+        return $matches->isNotEmpty()
+            && $matches->every(fn (GameMatch $match) => $match->status === 'selesai');
+    }
+
+    /**
+     * @param  Collection<int, GameMatch>  $matches
+     */
+    private function isLocked(Collection $matches, User $user): bool
     {
         if ($user->isAdministrator()) {
             return false;
         }
 
-        return $match->rosterInputClosedForUsers();
+        if ($this->cabangFullyFinished($matches)) {
+            return true;
+        }
+
+        $deadline = $this->rosterInputDeadline($matches);
+
+        return $deadline !== null && now()->greaterThan($deadline);
     }
 
-    private function lockReason(GameMatch $match, User $user): ?string
+    /**
+     * @param  Collection<int, GameMatch>  $matches
+     */
+    private function lockReason(Collection $matches, User $user): ?string
     {
-        if ($user->isAdministrator() || ! $this->isLocked($match, $user)) {
+        if ($user->isAdministrator() || ! $this->isLocked($matches, $user)) {
             return null;
         }
 
-        if ($match->status === 'selesai') {
+        if ($this->cabangFullyFinished($matches)) {
             return 'selesai';
         }
 
         return 'deadline';
     }
 
-    private function lockMessage(GameMatch $match, User $user): string
+    /**
+     * @param  Collection<int, GameMatch>  $matches
+     */
+    private function lockMessage(Collection $matches, User $user): string
     {
-        return match ($this->lockReason($match, $user)) {
-            'deadline' => 'Roster sudah terkunci. Batas input adalah sehari sebelum pertandingan pukul 23:59:59.',
-            default => 'Roster sudah terkunci karena pertandingan ini sudah selesai.',
+        return match ($this->lockReason($matches, $user)) {
+            'deadline' => 'Roster cabang sudah terkunci. Batas input adalah sehari sebelum pertandingan pertama cabang ini pukul 23:59:59.',
+            default => 'Roster cabang sudah terkunci karena semua pertandingan cabang ini sudah selesai.',
         };
+    }
+
+    /**
+     * @param  Collection<int, GameMatch>  $matches
+     * @return array{days: string, hours: string, minutes: string, seconds: string, remaining: int, expired: bool, label: string}|null
+     */
+    private function rosterDeadlineCountdown(Collection $matches): ?array
+    {
+        $deadline = $this->rosterInputDeadline($matches);
+
+        if ($deadline === null) {
+            return null;
+        }
+
+        $remaining = max(0, $deadline->getTimestamp() - now()->getTimestamp());
+        $expired = $remaining <= 0;
+        $diff = now()->diff($deadline);
+
+        return [
+            'days' => str_pad((string) ($expired ? 0 : $diff->days), 2, '0', STR_PAD_LEFT),
+            'hours' => str_pad((string) ($expired ? 0 : $diff->h), 2, '0', STR_PAD_LEFT),
+            'minutes' => str_pad((string) ($expired ? 0 : $diff->i), 2, '0', STR_PAD_LEFT),
+            'seconds' => str_pad((string) ($expired ? 0 : $diff->s), 2, '0', STR_PAD_LEFT),
+            'remaining' => $remaining,
+            'expired' => $expired,
+            'label' => 'Batas: '.$deadline->timezone(config('app.timezone'))->format('d M Y H:i:s').' (H-1 pertandingan pertama cabang)',
+        ];
     }
 }

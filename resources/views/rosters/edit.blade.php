@@ -24,9 +24,9 @@
     <div>
         <h1 class="font-gaming text-2xl mb-2">PILIH ROSTER</h1>
         @if ($canPickTeam)
-            <p class="text-xs text-gray-500">Pilih pemain per pertandingan. Roster tiap match bisa berbeda. Administrator bisa mengubah kapan saja. Nama peserta diisi administrator.</p>
+            <p class="text-xs text-gray-500">Roster mengikat per cabang (bukan per match). Satu pemain tidak boleh dipilih di cabang lain. Simpan akan diterapkan ke semua jadwal terbuka cabang ini; match yang sudah selesai tidak diubah. Administrator bisa mengubah kapan saja.</p>
         @else
-            <p class="text-xs text-gray-500">Pilih pemain per pertandingan. Roster tiap match bisa berbeda. Input dibuka sampai sehari sebelum tanggal pertandingan pukul 23:59:59. Nama peserta diisi administrator.</p>
+            <p class="text-xs text-gray-500">Roster mengikat per cabang (bukan per match). Satu pemain tidak boleh dipilih di cabang lain. Input dibuka sampai sehari sebelum pertandingan pertama cabang ini pukul 23:59:59. Nama peserta diisi administrator.</p>
         @endif
         @if ($game)
             <p class="text-xs text-brand-cyan mt-2">Ketentuan {{ $game->name }}: minimum {{ $rosterMin }} · maximum {{ $rosterMax }} pemain. Jumlah dipilih harus di dalam rentang itu.</p>
@@ -43,21 +43,12 @@
             @endif
         </div>
     @else
-        <form method="GET" class="grid {{ $canPickTeam ? 'md:grid-cols-3' : 'md:grid-cols-2' }} gap-4 max-w-4xl">
+        <form method="GET" class="grid {{ $canPickTeam ? 'md:grid-cols-2' : 'md:grid-cols-1' }} gap-4 max-w-4xl">
             <div>
-                <label class="text-xs text-gray-500">Game</label>
-                <select name="game_id" onchange="const m=this.form.elements.namedItem('match_id'); if(m){ m.value=''; } const t=this.form.elements.namedItem('team_id'); if(t){ t.value=''; } this.form.submit()">
+                <label class="text-xs text-gray-500">Cabang / Game</label>
+                <select name="game_id" onchange="const t=this.form.elements.namedItem('team_id'); if(t){ t.value=''; } this.form.submit()">
                     @foreach ($games as $item)
                         <option value="{{ $item->id }}" @selected($item->id === $game->id)>{{ $item->name }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
-                <label class="text-xs text-gray-500">Jadwal pertandingan</label>
-                <select name="match_id" onchange="const t=this.form.elements.namedItem('team_id'); if(t){ t.value=''; } this.form.submit()">
-                    <option value="" disabled>Pilih jadwal</option>
-                    @foreach ($matches as $item)
-                        <option value="{{ $item->id }}" @selected($item->id === $match->id)>{{ $item->scheduleLabel() }}</option>
                     @endforeach
                 </select>
             </div>
@@ -72,6 +63,27 @@
                 </div>
             @endif
         </form>
+
+        <div class="bg-brand-card border border-white/5 rounded-2xl p-5 max-w-4xl space-y-3">
+            <p class="text-[10px] uppercase tracking-[0.2em] text-gray-500">Jadwal di cabang ini</p>
+            <ul class="space-y-2 text-sm">
+                @foreach ($matches as $item)
+                    <li class="flex flex-wrap items-center justify-between gap-2">
+                        <span>{{ $item->scheduleLabel() }}</span>
+                        <span class="text-[11px] uppercase tracking-wider {{ $item->status === 'selesai' ? 'text-gray-500' : ($item->status === 'live' ? 'text-red-400' : 'text-brand-cyan') }}">
+                            {{ $item->status === 'selesai' ? 'Selesai (tidak diubah)' : ($item->status === 'live' ? 'Live (ikut sync)' : 'Terbuka') }}
+                        </span>
+                    </li>
+                @endforeach
+            </ul>
+            <p class="text-xs text-gray-500">
+                @if ($canPickTeam)
+                    Simpan roster diterapkan ke {{ $syncMatches->count() }} jadwal cabang ini (termasuk yang sudah selesai, untuk koreksi panitia).
+                @else
+                    Simpan roster diterapkan ke {{ $syncMatches->count() }} jadwal terbuka. Snapshot match selesai tetap utuh.
+                @endif
+            </p>
+        </div>
 
         @if ($deadlineCountdown)
             <div id="roster-deadline" class="bg-brand-card border border-white/5 rounded-2xl p-5 max-w-4xl" data-remaining="{{ $deadlineCountdown['remaining'] }}" data-expired="{{ $deadlineCountdown['expired'] ? '1' : '0' }}">
@@ -89,9 +101,9 @@
         @if ($locked)
             <p class="text-sm text-brand-gold">
                 @if ($lockReason === 'deadline')
-                    Roster terkunci. Batas input adalah sehari sebelum pertandingan pukul 23:59:59.
+                    Roster cabang terkunci. Batas input adalah sehari sebelum pertandingan pertama cabang ini pukul 23:59:59.
                 @else
-                    Roster terkunci. Pertandingan ini sudah selesai.
+                    Roster cabang terkunci. Semua pertandingan cabang ini sudah selesai.
                 @endif
             </p>
         @endif
@@ -107,7 +119,7 @@
         >
             @csrf
             @method('PUT')
-            <input type="hidden" name="match_id" value="{{ $match->id }}">
+            <input type="hidden" name="game_id" value="{{ $game->id }}">
             <input type="hidden" name="team_id" value="{{ $team->id }}">
 
             <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -132,16 +144,24 @@
             @error('participant_ids')
                 <p class="text-sm text-red-400">{{ $message }}</p>
             @enderror
+            @error('game_id')
+                <p class="text-sm text-red-400">{{ $message }}</p>
+            @enderror
             @error('match_id')
                 <p class="text-sm text-red-400">{{ $message }}</p>
             @enderror
 
             <div id="roster-list" class="space-y-2">
                 @forelse ($participants as $participant)
-                    @php $selected = in_array($participant->id, $selectedIds, true); @endphp
+                    @php
+                        $selected = in_array($participant->id, $selectedIds, true);
+                        $blockedGame = $blockedByGame[$participant->id] ?? null;
+                        $rowLocked = $locked || filled($blockedGame);
+                    @endphp
                     <label
-                        class="roster-row group flex items-center gap-4 rounded-xl border px-4 py-3.5 cursor-pointer select-none transition {{ $locked ? 'opacity-60 cursor-not-allowed' : 'hover:border-brand-cyan/40' }} {{ $selected ? 'is-selected border-brand-cyan/50 bg-brand-cyan/10' : 'border-white/10 bg-black/20' }}"
+                        class="roster-row group flex items-center gap-4 rounded-xl border px-4 py-3.5 select-none transition {{ $rowLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:border-brand-cyan/40' }} {{ $selected ? 'is-selected border-brand-cyan/50 bg-brand-cyan/10' : 'border-white/10 bg-black/20' }}"
                         data-name="{{ Str::lower($participant->name) }}"
+                        data-blocked="{{ filled($blockedGame) ? '1' : '0' }}"
                     >
                         <span class="roster-box relative flex h-5 w-5 shrink-0 items-center justify-center rounded-md border {{ $selected ? 'border-brand-cyan bg-brand-cyan text-brand-dark' : 'border-white/30 bg-transparent text-transparent' }}">
                             <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143Z" clip-rule="evenodd"/></svg>
@@ -151,16 +171,21 @@
                             name="participant_ids[]"
                             value="{{ $participant->id }}"
                             class="roster-check sr-only"
-                            @checked($selected)
-                            @disabled($locked)
+                            @checked($selected && ! filled($blockedGame))
+                            @disabled($rowLocked)
                         >
                         <span class="flex-1 min-w-0">
                             <span class="block font-medium">{{ $participant->name }}</span>
                             @if ($participant->leadershipLabel())
                                 <span class="text-[11px] text-gray-500">{{ $participant->leadershipLabel() }}</span>
                             @endif
+                            @if (filled($blockedGame))
+                                <span class="block text-[11px] text-brand-gold mt-1">Sudah terikat cabang {{ $blockedGame }}</span>
+                            @endif
                         </span>
-                        <span class="roster-status text-[10px] uppercase tracking-wider {{ $selected ? 'text-brand-cyan' : 'text-gray-600' }}">{{ $selected ? 'Dipilih' : 'Ketuk untuk pilih' }}</span>
+                        <span class="roster-status text-[10px] uppercase tracking-wider {{ filled($blockedGame) ? 'text-brand-gold' : ($selected ? 'text-brand-cyan' : 'text-gray-600') }}">
+                            {{ filled($blockedGame) ? 'Cabang lain' : ($selected ? 'Dipilih' : 'Ketuk untuk pilih') }}
+                        </span>
                     </label>
                 @empty
                     <p class="text-sm text-gray-500">Belum ada peserta di grup ini. Administrator mengisi nama di menu Peserta & Captain, baru roster bisa dipilih.</p>
@@ -168,7 +193,7 @@
             </div>
 
             @if ($participants->isNotEmpty() && ! $locked)
-                <button id="roster-submit" type="submit" class="px-5 py-2 rounded-full bg-gradient-to-r from-brand-purple to-brand-cyan text-sm font-semibold disabled:opacity-40 disabled:cursor-not-allowed">Simpan roster</button>
+                <button id="roster-submit" type="submit" class="px-5 py-2 rounded-full bg-gradient-to-r from-brand-purple to-brand-cyan text-sm font-semibold disabled:opacity-40 disabled:cursor-not-allowed">Simpan roster cabang</button>
             @endif
         </form>
     @endif
@@ -235,7 +260,10 @@
 
     const min = Number(form.dataset.min || 0);
     const max = Number(form.dataset.max || 50);
-    const checks = Array.from(form.querySelectorAll('.roster-check'));
+    const checks = Array.from(form.querySelectorAll('.roster-check')).filter((box) => {
+        const row = box.closest('.roster-row');
+        return !row || row.dataset.blocked !== '1';
+    });
     const countEl = document.querySelector('#roster-count span');
     const hintEl = document.getElementById('roster-hint');
     const submit = document.getElementById('roster-submit');
@@ -246,7 +274,7 @@
 
     function paintRow(box) {
         const row = box.closest('.roster-row');
-        if (!row) return;
+        if (!row || row.dataset.blocked === '1') return;
         const mark = row.querySelector('.roster-box');
         const statusEl = row.querySelector('.roster-status');
         if (box.checked) {
