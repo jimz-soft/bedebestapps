@@ -145,6 +145,79 @@ class HomePageTest extends TestCase
         Carbon::setTestNow();
     }
 
+    public function test_home_shows_three_latest_finished_results(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        Carbon::setTestNow(Carbon::parse('2026-11-22 10:00:00', 'Asia/Jakarta'));
+
+        $achilles = Team::query()->where('slug', 'achilles')->firstOrFail();
+        $odysseus = Team::query()->where('slug', 'odysseus')->firstOrFail();
+        $hercules = Team::query()->where('slug', 'hercules')->firstOrFail();
+        $perseus = Team::query()->where('slug', 'perseus')->firstOrFail();
+        $soccer = Game::query()->where('slug', 'mini-soccer')->firstOrFail();
+        $voli = Game::query()->where('slug', 'voli')->firstOrFail();
+
+        $oldest = GameMatch::query()->create([
+            'game_id' => $soccer->id,
+            'round_label' => 'Babak 1',
+            'scheduled_at' => '2026-11-18 09:00:00',
+            'status' => 'selesai',
+        ]);
+        MatchTeam::query()->create(['match_id' => $oldest->id, 'team_id' => $achilles->id, 'sort_order' => 1, 'score_cache' => 1]);
+        MatchTeam::query()->create(['match_id' => $oldest->id, 'team_id' => $odysseus->id, 'sort_order' => 2, 'score_cache' => 0]);
+
+        $mid = GameMatch::query()->create([
+            'game_id' => $voli->id,
+            'round_label' => 'Grup A',
+            'scheduled_at' => '2026-11-19 09:00:00',
+            'status' => 'selesai',
+        ]);
+        MatchTeam::query()->create(['match_id' => $mid->id, 'team_id' => $hercules->id, 'sort_order' => 1, 'score_cache' => 3]);
+        MatchTeam::query()->create(['match_id' => $mid->id, 'team_id' => $perseus->id, 'sort_order' => 2, 'score_cache' => 1]);
+
+        $latest = GameMatch::query()->create([
+            'game_id' => $soccer->id,
+            'round_label' => 'Semifinal',
+            'scheduled_at' => '2026-11-20 09:00:00',
+            'status' => 'selesai',
+        ]);
+        MatchTeam::query()->create(['match_id' => $latest->id, 'team_id' => $achilles->id, 'sort_order' => 1, 'score_cache' => 2]);
+        MatchTeam::query()->create(['match_id' => $latest->id, 'team_id' => $hercules->id, 'sort_order' => 2, 'score_cache' => 1]);
+
+        $olderStill = GameMatch::query()->create([
+            'game_id' => $voli->id,
+            'round_label' => 'Grup B',
+            'scheduled_at' => '2026-11-17 09:00:00',
+            'status' => 'selesai',
+        ]);
+        MatchTeam::query()->create(['match_id' => $olderStill->id, 'team_id' => $odysseus->id, 'sort_order' => 1, 'score_cache' => 2]);
+        MatchTeam::query()->create(['match_id' => $olderStill->id, 'team_id' => $perseus->id, 'sort_order' => 2, 'score_cache' => 2]);
+
+        $html = $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('Hasil')
+            ->assertSee('Pertandingan')
+            ->assertSee('Lihat semua di jadwal')
+            ->assertSee('Lihat hasil keseluruhan')
+            ->assertSee(route('jadwal'), false)
+            ->getContent();
+
+        $start = strpos($html, 'Hasil <span class="text-brand-cyan">Pertandingan</span>');
+        $end = strpos($html, '>Games</h2>', $start);
+        $this->assertNotFalse($start);
+        $this->assertNotFalse($end);
+        $resultsHtml = substr($html, $start, $end - $start);
+
+        $this->assertStringContainsString('Semifinal', $resultsHtml);
+        $this->assertStringContainsString('Grup A', $resultsHtml);
+        $this->assertStringContainsString('Babak 1', $resultsHtml);
+        $this->assertStringNotContainsString('Grup B', $resultsHtml);
+        $this->assertTrue(strpos($resultsHtml, 'Semifinal') < strpos($resultsHtml, 'Grup A'));
+        $this->assertTrue(strpos($resultsHtml, 'Grup A') < strpos($resultsHtml, 'Babak 1'));
+
+        Carbon::setTestNow();
+    }
+
     public function test_home_upcoming_section_excludes_live_matches(): void
     {
         $this->seed(DatabaseSeeder::class);

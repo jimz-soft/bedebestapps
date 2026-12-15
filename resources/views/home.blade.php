@@ -103,10 +103,38 @@
         <h2 class="font-gaming text-3xl uppercase">Jadwal <span class="text-brand-cyan">Pertandingan</span></h2>
     </div>
     <div class="space-y-6">
-        @foreach ($upcomingMatches as $match)
+        @forelse ($upcomingMatches as $match)
             <x-match-card :match="$match" />
-        @endforeach
+        @empty
+            <div class="bg-brand-card border border-white/5 rounded-2xl p-6 text-center text-sm text-gray-500">
+                Belum ada jadwal pertandingan mendatang.
+            </div>
+        @endforelse
     </div>
+</section>
+
+<section class="pb-16 max-w-5xl mx-auto px-4">
+    <div class="flex flex-wrap items-end justify-between gap-4 mb-10">
+        <div class="text-center sm:text-left">
+            <p class="text-brand-gold uppercase tracking-[0.2em] text-sm font-bold mb-2">Results</p>
+            <h2 class="font-gaming text-3xl uppercase">Hasil <span class="text-brand-cyan">Pertandingan</span></h2>
+        </div>
+        <a href="{{ route('jadwal') }}" class="text-sm uppercase tracking-wider text-brand-cyan hover:text-brand-gold">Lihat semua di jadwal →</a>
+    </div>
+    <div class="space-y-6">
+        @forelse ($recentResults as $match)
+            <x-match-card :match="$match" />
+        @empty
+            <div class="bg-brand-card border border-white/5 rounded-2xl p-6 text-center text-sm text-gray-500">
+                Belum ada hasil pertandingan.
+            </div>
+        @endforelse
+    </div>
+    @if ($recentResults->isNotEmpty())
+        <div class="text-center mt-8">
+            <a href="{{ route('jadwal') }}" class="inline-flex px-6 py-3 rounded-full border border-brand-cyan/50 text-sm font-semibold uppercase tracking-wider text-brand-cyan hover:border-brand-gold hover:text-brand-gold">Lihat hasil keseluruhan</a>
+        </div>
+    @endif
 </section>
 
 <section class="pb-16 max-w-6xl mx-auto px-4 grid lg:grid-cols-2 gap-10">
