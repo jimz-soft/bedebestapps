@@ -65,7 +65,7 @@
         </form>
 
         <div class="bg-brand-card border border-white/5 rounded-2xl p-5 max-w-4xl space-y-3">
-            <p class="text-[10px] uppercase tracking-[0.2em] text-gray-500">Jadwal di cabang ini</p>
+            <p class="text-[10px] uppercase tracking-[0.2em] text-gray-500">Jadwal grup ini di cabang</p>
             <ul class="space-y-2 text-sm">
                 @foreach ($matches as $item)
                     <li class="flex flex-wrap items-center justify-between gap-2">

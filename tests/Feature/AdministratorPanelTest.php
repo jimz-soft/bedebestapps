@@ -434,7 +434,7 @@ class AdministratorPanelTest extends TestCase
             ->assertOk()
             ->assertSee('Pilih roster')
             ->assertSee('Cabang / Game')
-            ->assertSee('Jadwal di cabang ini')
+            ->assertSee('Jadwal grup ini di cabang')
             ->assertSee('Cari nama peserta')
             ->assertSee('id="roster-search"', false)
             ->assertSee('name="game_id"', false)
@@ -484,6 +484,50 @@ class AdministratorPanelTest extends TestCase
                 'participant_ids' => [$andika->id],
             ])
             ->assertSessionHasErrors('game_id');
+    }
+
+    public function test_administrator_roster_team_dropdown_lists_all_cabang_teams(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-11-19 10:00:00', 'Asia/Jakarta'));
+        $this->seed(DatabaseSeeder::class);
+        $admin = User::query()->where('username', 'panitia')->firstOrFail();
+        $achilles = Team::query()->where('slug', 'achilles')->firstOrFail();
+        $odysseus = Team::query()->where('slug', 'odysseus')->firstOrFail();
+        $hercules = Team::query()->where('slug', 'hercules')->firstOrFail();
+        $perseus = Team::query()->where('slug', 'perseus')->firstOrFail();
+        $game = Game::query()->where('slug', 'mini-soccer')->firstOrFail();
+
+        $this->actingAs($admin)->post(route('panitia.matches.store'), [
+            'game_id' => $game->id,
+            'round_label' => 'SF1',
+            'scheduled_at' => '2026-11-21 09:00:00',
+            'status' => 'upcoming',
+            'team_ids' => [$achilles->id, $odysseus->id],
+        ])->assertRedirect();
+
+        $this->actingAs($admin)->post(route('panitia.matches.store'), [
+            'game_id' => $game->id,
+            'round_label' => 'SF2',
+            'scheduled_at' => '2026-11-21 16:00:00',
+            'status' => 'upcoming',
+            'team_ids' => [$hercules->id, $perseus->id],
+        ])->assertRedirect();
+
+        $this->actingAs($admin)
+            ->get(route('panitia.rosters.edit', ['game_id' => $game->id, 'team_id' => $achilles->id]))
+            ->assertOk()
+            ->assertSee('Achilles')
+            ->assertSee('Odysseus')
+            ->assertSee('Hercules')
+            ->assertSee('Perseus');
+
+        $this->actingAs($admin)
+            ->get(route('panitia.rosters.edit', ['game_id' => $game->id, 'team_id' => $hercules->id]))
+            ->assertOk()
+            ->assertSee('Achilles')
+            ->assertSee('Odysseus')
+            ->assertSee('Hercules')
+            ->assertSee('Perseus');
     }
 
     public function test_team_user_can_pick_own_roster_only(): void

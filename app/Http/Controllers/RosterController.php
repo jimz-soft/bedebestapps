@@ -49,9 +49,9 @@ class RosterController extends Controller
             ]);
         }
 
-        [$game, $team, $matches] = $this->resolveContext($request, $user, $allMatches, $games);
-        $syncMatches = $this->syncableMatches($matches, $user);
-        $anchorMatch = $this->anchorMatch($matches);
+        [$game, $team, $cabangMatches, $teamMatches] = $this->resolveContext($request, $user, $allMatches, $games);
+        $syncMatches = $this->syncableMatches($teamMatches, $user);
+        $anchorMatch = $this->anchorMatch($cabangMatches);
 
         $participants = Participant::query()
             ->where('team_id', $team->id)
@@ -60,26 +60,26 @@ class RosterController extends Controller
             ->orderBy('name')
             ->get();
 
-        $selectedIds = $this->canonicalSelectedIds($matches, $team->id);
+        $selectedIds = $this->canonicalSelectedIds($teamMatches, $team->id);
         $blockedByGame = $this->blockedParticipantsByOtherGames($team->id, $game->id);
 
         return view('rosters.edit', [
             'layout' => $layout,
             'formAction' => $formAction,
             'games' => $games,
-            'matches' => $matches,
+            'matches' => $teamMatches,
             'syncMatches' => $syncMatches,
             'match' => $anchorMatch,
             'game' => $game,
             'team' => $team,
-            'teams' => $this->teamsForGameMatches($matches),
+            'teams' => $this->teamsForGameMatches($cabangMatches),
             'participants' => $participants,
             'selectedIds' => $selectedIds,
             'blockedByGame' => $blockedByGame,
-            'locked' => $this->isLocked($matches, $user),
-            'lockReason' => $this->lockReason($matches, $user),
-            'deadlineCountdown' => (! $canPickTeam && ! $this->cabangFullyFinished($matches))
-                ? $this->rosterDeadlineCountdown($matches)
+            'locked' => $this->isLocked($cabangMatches, $user),
+            'lockReason' => $this->lockReason($cabangMatches, $user),
+            'deadlineCountdown' => (! $canPickTeam && ! $this->cabangFullyFinished($cabangMatches))
+                ? $this->rosterDeadlineCountdown($cabangMatches)
                 : null,
             'canPickTeam' => $canPickTeam,
             'anchorMatch' => $anchorMatch,
@@ -98,11 +98,11 @@ class RosterController extends Controller
             ]);
         }
 
-        [$game, $team, $matches] = $this->resolveContext($request, $user, $allMatches, $games);
+        [$game, $team, $cabangMatches, $teamMatches] = $this->resolveContext($request, $user, $allMatches, $games);
 
-        if ($this->isLocked($matches, $user)) {
+        if ($this->isLocked($cabangMatches, $user)) {
             throw ValidationException::withMessages([
-                'participant_ids' => $this->lockMessage($matches, $user),
+                'participant_ids' => $this->lockMessage($cabangMatches, $user),
             ]);
         }
 
@@ -153,7 +153,7 @@ class RosterController extends Controller
             ]);
         }
 
-        $syncMatches = $this->syncableMatches($matches, $user);
+        $syncMatches = $this->syncableMatches($teamMatches, $user);
 
         if ($syncMatches->isEmpty()) {
             throw ValidationException::withMessages([
@@ -213,7 +213,7 @@ class RosterController extends Controller
     /**
      * @param  Collection<int, GameMatch>  $allMatches
      * @param  Collection<int, Game>  $games
-     * @return array{0: Game, 1: Team, 2: Collection<int, GameMatch>}
+     * @return array{0: Game, 1: Team, 2: Collection<int, GameMatch>, 3: Collection<int, GameMatch>}
      */
     private function resolveContext(Request $request, User $user, Collection $allMatches, Collection $games): array
     {
@@ -239,13 +239,13 @@ class RosterController extends Controller
             $game = $games->first();
         }
 
-        $matches = $allMatches->where('game_id', $game->id)->values();
+        $cabangMatches = $allMatches->where('game_id', $game->id)->values();
 
-        if ($matches->isEmpty()) {
+        if ($cabangMatches->isEmpty()) {
             abort(404, 'Belum ada jadwal untuk cabang ini.');
         }
 
-        $teamOptions = $this->teamsForGameMatches($matches);
+        $teamOptions = $this->teamsForGameMatches($cabangMatches);
 
         if ($user->isAdministrator()) {
             $teamId = (int) $request->input('team_id', $teamOptions->first()?->id);
@@ -258,15 +258,15 @@ class RosterController extends Controller
             abort(404, 'Grup tidak ikut di cabang ini.');
         }
 
-        $matches = $matches
+        $teamMatches = $cabangMatches
             ->filter(fn (GameMatch $match) => $match->matchTeams->contains('team_id', $team->id))
             ->values();
 
-        if ($matches->isEmpty()) {
+        if ($teamMatches->isEmpty()) {
             abort(404, 'Grup tidak ikut di cabang ini.');
         }
 
-        return [$game, $team, $matches];
+        return [$game, $team, $cabangMatches, $teamMatches];
     }
 
     /**
