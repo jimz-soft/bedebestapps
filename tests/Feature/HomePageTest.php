@@ -197,7 +197,7 @@ class HomePageTest extends TestCase
             ->assertOk()
             ->assertSee('Hasil')
             ->assertSee('Pertandingan')
-            ->assertSee('Lihat semua di jadwal')
+            ->assertDontSee('Lihat semua di jadwal')
             ->assertSee('Lihat hasil keseluruhan')
             ->assertSee(route('jadwal'), false)
             ->getContent();

@@ -114,12 +114,9 @@
 </section>
 
 <section class="pb-16 max-w-5xl mx-auto px-4">
-    <div class="flex flex-wrap items-end justify-between gap-4 mb-10">
-        <div class="text-center sm:text-left">
-            <p class="text-brand-gold uppercase tracking-[0.2em] text-sm font-bold mb-2">Results</p>
-            <h2 class="font-gaming text-3xl uppercase">Hasil <span class="text-brand-cyan">Pertandingan</span></h2>
-        </div>
-        <a href="{{ route('jadwal') }}" class="text-sm uppercase tracking-wider text-brand-cyan hover:text-brand-gold">Lihat semua di jadwal →</a>
+    <div class="text-center mb-10">
+        <p class="text-brand-gold uppercase tracking-[0.2em] text-sm font-bold mb-2">Results</p>
+        <h2 class="font-gaming text-3xl uppercase">Hasil <span class="text-brand-cyan">Pertandingan</span></h2>
     </div>
     <div class="space-y-6">
         @forelse ($recentResults as $match)
