@@ -24,9 +24,9 @@
     <div>
         <h1 class="font-gaming text-2xl mb-2">PILIH ROSTER</h1>
         @if ($canPickTeam)
-            <p class="text-xs text-gray-500">Roster mengikat per cabang (bukan per match). Satu pemain tidak boleh dipilih di cabang lain. Simpan akan diterapkan ke semua jadwal terbuka cabang ini; match yang sudah selesai tidak diubah. Administrator bisa mengubah kapan saja.</p>
+            <p class="text-xs text-gray-500">Roster mengikat per cabang (bukan per match). Satu pemain tidak boleh dipilih di cabang lain. Simpan diterapkan ke semua jadwal terbuka cabang ini. Administrator bisa mengubah kapan saja (termasuk setelah H-1).</p>
         @else
-            <p class="text-xs text-gray-500">Roster mengikat per cabang (bukan per match). Satu pemain tidak boleh dipilih di cabang lain. Input dibuka sampai sehari sebelum pertandingan pertama cabang ini pukul 23:59:59. Nama peserta diisi administrator.</p>
+            <p class="text-xs text-gray-500">Roster mengikat per cabang: cukup diisi sekali untuk semua jadwal di cabang ini. Input PIC dibuka sampai H-1 pertandingan pertama cabang pukul 23:59:59; jadwal berikutnya tidak membuka input lagi. Nama peserta diisi administrator.</p>
         @endif
         @if ($game)
             <p class="text-xs text-brand-cyan mt-2">Ketentuan {{ $game->name }}: minimum {{ $rosterMin }} · maximum {{ $rosterMax }} pemain. Jumlah dipilih harus di dalam rentang itu.</p>

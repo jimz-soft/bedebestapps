@@ -244,9 +244,9 @@ class PicPanelTest extends TestCase
         ])->assertRedirect();
     }
 
-    public function test_past_leftover_upcoming_match_does_not_lock_later_cabang_roster(): void
+    public function test_later_cabang_match_does_not_reopen_pic_roster_after_first_match_deadline(): void
     {
-        Carbon::setTestNow(Carbon::parse('2026-12-10 10:00:00', 'Asia/Jakarta'));
+        Carbon::setTestNow(Carbon::parse('2026-11-19 10:00:00', 'Asia/Jakarta'));
         [$admin, $pic, $achilles, $odysseus, $game] = $this->seedPicContext();
 
         $this->actingAs($admin)->post(route('panitia.participants.store'), [
@@ -257,36 +257,43 @@ class PicPanelTest extends TestCase
 
         $this->actingAs($admin)->post(route('panitia.matches.store'), [
             'game_id' => $game->id,
-            'round_label' => 'Semifinal lama',
-            'scheduled_at' => '2026-11-12 12:00:00',
+            'round_label' => 'Semifinal',
+            'scheduled_at' => '2026-11-21 09:00:00',
             'status' => 'upcoming',
             'team_ids' => [$achilles->id, $odysseus->id],
         ])->assertRedirect();
 
         $this->actingAs($admin)->post(route('panitia.matches.store'), [
             'game_id' => $game->id,
-            'round_label' => 'Semifinal baru',
+            'round_label' => 'Final',
             'scheduled_at' => '2026-12-11 15:30:00',
             'status' => 'upcoming',
             'team_ids' => [$achilles->id, $odysseus->id],
         ])->assertRedirect();
-
-        $this->actingAs($pic)->get(route('pic.rosters.edit', ['game_id' => $game->id]))
-            ->assertOk()
-            ->assertDontSee('Roster cabang terkunci')
-            ->assertSee('Countdown batas input roster');
 
         $this->actingAs($pic)->put(route('pic.rosters.update'), [
             'game_id' => $game->id,
             'participant_ids' => [$andika->id],
         ])->assertRedirect();
 
-        $later = GameMatch::query()->where('round_label', 'Semifinal baru')->firstOrFail();
-        $this->assertDatabaseHas('match_rosters', [
-            'match_id' => $later->id,
+        Carbon::setTestNow(Carbon::parse('2026-11-21 00:00:00', 'Asia/Jakarta'));
+
+        $this->actingAs($pic)->from(route('pic.rosters.edit', ['game_id' => $game->id]))
+            ->put(route('pic.rosters.update'), [
+                'game_id' => $game->id,
+                'participant_ids' => [$andika->id],
+            ])
+            ->assertSessionHasErrors('participant_ids');
+
+        $this->actingAs($pic)->get(route('pic.rosters.edit', ['game_id' => $game->id]))
+            ->assertOk()
+            ->assertSee('Roster cabang terkunci');
+
+        $this->actingAs($admin)->put(route('panitia.rosters.update'), [
+            'game_id' => $game->id,
             'team_id' => $achilles->id,
-            'participant_id' => $andika->id,
-        ]);
+            'participant_ids' => [$andika->id],
+        ])->assertRedirect();
     }
 
     public function test_participant_cannot_be_rostered_in_two_cabang(): void

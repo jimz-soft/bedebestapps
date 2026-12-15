@@ -333,38 +333,14 @@ class RosterController extends Controller
     }
 
     /**
-     * Acuan H-1: match terbuka paling awal yang jadwalnya hari ini / ke depan.
-     * Match lama yang masih "upcoming" tapi tanggalnya sudah lewat tidak mengunci cabang.
+     * Acuan H-1: pertandingan pertama cabang (jadwal paling awal), apa pun statusnya.
+     * Jadwal berikutnya tidak membuka kembali jendela input PIC.
      *
      * @param  Collection<int, GameMatch>  $matches
      */
     private function anchorMatch(Collection $matches): ?GameMatch
     {
-        $ordered = $matches->sort($this->matchChronologySorter())->values();
-        $today = now()->timezone(config('app.timezone'))->startOfDay();
-
-        $upcomingRelevant = $ordered->first(function (GameMatch $match) use ($today) {
-            if ($match->status === 'selesai') {
-                return false;
-            }
-
-            if ($match->scheduled_at === null) {
-                return true;
-            }
-
-            return $match->scheduled_at
-                ->copy()
-                ->timezone(config('app.timezone'))
-                ->startOfDay()
-                ->greaterThanOrEqualTo($today);
-        });
-
-        if ($upcomingRelevant !== null) {
-            return $upcomingRelevant;
-        }
-
-        return $ordered->first(fn (GameMatch $match) => $match->status !== 'selesai')
-            ?? $ordered->first();
+        return $matches->sort($this->matchChronologySorter())->first();
     }
 
     /**
